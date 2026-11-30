@@ -9,7 +9,7 @@
 //!   binary blocks of interleaved s16le PCM (see audio.rs); JSON `{error}` + close if
 //!   recording can't start
 //! - `POST /api/notify` toast in the headset: JSON `{app, title, body, icon}` -> `{result}`
-//!   (`shown` | `headset_asleep`); 400 invalid, 429 rate limited, 503 Steam unavailable
+//!   (`shown` | `saved` = asleep, in the notification list | `headset_asleep`); 400 invalid, 429 rate limited, 503 Steam unavailable
 //! - `GET /healthz`     liveness, the only route without auth
 //!
 //! `/api/*` requires the token via `?token=` or `Authorization: Bearer`.

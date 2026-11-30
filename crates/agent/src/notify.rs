@@ -37,6 +37,8 @@ pub struct Toast {
 #[serde(rename_all = "snake_case", tag = "result")]
 pub enum Outcome {
     Shown,
+    /// The headset is asleep, so no toast, but it's waiting in the headset's notification list.
+    Saved,
     // No notif shown
     HeadsetAsleep,
 }
@@ -109,12 +111,13 @@ fn arguments(toast: Toast) -> Result<serde_json::Value, Error> {
     Ok(serde_json::json!({ "title": title, "body": body, "icon": icon }))
 }
 
-/// What the shim returned: `{id, suppressed}` or `{unavailable: reason}`.
+/// What the shim returned: `{id, suppressed, saved}` or `{unavailable: reason}`.
 pub fn outcome(value: &serde_json::Value) -> Result<Outcome, String> {
     if let Some(reason) = value["unavailable"].as_str() {
         return Err(reason.to_owned());
     }
     match value["suppressed"].as_bool() {
+        Some(true) if value["saved"] == true => Ok(Outcome::Saved),
         Some(true) => Ok(Outcome::HeadsetAsleep),
         Some(false) => Ok(Outcome::Shown),
         None => Err("unexpected answer from the toast hook".into()),
@@ -153,6 +156,8 @@ mod tests {
     fn reads_the_shims_answer() {
         assert_eq!(outcome(&serde_json::json!({"id": 1, "suppressed": false})), Ok(Outcome::Shown));
         assert_eq!(outcome(&serde_json::json!({"id": 1, "suppressed": true})), Ok(Outcome::HeadsetAsleep));
+        assert_eq!(outcome(&serde_json::json!({"id": 1, "suppressed": true, "saved": true})), Ok(Outcome::Saved));
+        assert_eq!(outcome(&serde_json::json!({"id": 1, "suppressed": false, "saved": true})), Ok(Outcome::Shown));
         assert!(outcome(&serde_json::json!({"unavailable": "no hook"})).is_err());
     }
 

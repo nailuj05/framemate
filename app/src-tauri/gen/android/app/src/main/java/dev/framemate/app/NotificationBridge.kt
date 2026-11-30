@@ -9,7 +9,7 @@ object NotificationBridge {
 
   /**
    * Sends one toast to the paired Frame; blocks for up to ~15 s, never call it on the main
-   * thread. Returns `shown`, `headset_asleep`, `rate_limited`, `not_paired` or `error: …`.
+   * thread. Returns `shown`, `saved`, `headset_asleep`, `rate_limited`, `not_paired` or `error: …`.
    */
   @JvmStatic
   external fun send(dataDir: String, json: String): String

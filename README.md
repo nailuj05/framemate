@@ -172,7 +172,7 @@ deno task tauri dev                   # desktop window for UI work
 | `GET /api/state` | full state as JSON |
 | `GET /api/ws` | the same, pushed on every change |
 | `GET /api/stream/ws` | mirroring: `{codec}` header, fMP4 init segment, one fragment per frame |
-| `POST /api/notify` | toast in the headset: `{app, title, body, icon}` → `{"result": "shown"}` or `"headset_asleep"` |
+| `POST /api/notify` | toast in the headset: `{app, title, body, icon}` → `{"result": "shown"}`, `"saved"` (headset asleep: no toast, but in its notification list) or `"headset_asleep"` |
 | `GET /healthz` | liveness, the only route without auth |
 
 Reachable off the Frame on `https://<frame>:7381`. The agent signs its own certificate and the

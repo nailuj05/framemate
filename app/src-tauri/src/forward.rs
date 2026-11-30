@@ -1,4 +1,4 @@
-//! Phone notifications → toast in the headset (`POST /api/notify` on the agent).
+//! Phone notifications -> toast in the headset (`POST /api/notify` on the agent).
 //!
 //! Called by the Kotlin `NotificationListenerService` through JNI. Android can start that service
 //! without the app's window, so Tauri, the WebView and the loopback proxy may not exist: this

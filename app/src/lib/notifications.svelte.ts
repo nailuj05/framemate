@@ -7,7 +7,7 @@ export interface NotificationSettings {
   enabled: boolean;
   /** Apps that posted a notification so far; all forwarded unless switched off. */
   apps: { pkg: string; label: string; enabled: boolean }[];
-  /** Outcome of the last send: shown, headset_asleep, rate_limited, not_paired, error: … */
+  /** Outcome of the last send: shown, saved, headset_asleep, rate_limited, not_paired, error: … */
   last: { result: string; time: number } | null;
 }
 
@@ -69,6 +69,7 @@ export function describeResult(result: string) {
   return (
     {
       shown: "Shown in the headset.",
+      saved: "The headset is asleep, so no toast. It's waiting in the headset's notification list.",
       headset_asleep: "Delivered, but the headset is asleep, so Steam didn't show it.",
       rate_limited: "Too many at once. Try again in a few seconds.",
       not_paired: "Pair the app with your Frame first.",
