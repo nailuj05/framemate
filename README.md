@@ -144,8 +144,9 @@ If you encounter any issues please check out [TROUBLESHOOTING](TROUBLESHOOTING.m
 ## Building from source
 
 Requirements: Rust (`rust-toolchain.toml` pins the toolchain and target), Deno, Flatpak, and for
-the app the Android SDK + NDK and JDK 21. On Nix, `nix-shell` (or direnv) covers the agent and
-Deno; the Android SDK/NDK and JDK are not included.
+the app the Android SDK + NDK and JDK 21. On Nix, `nix develop` (or direnv) gives you the pinned Rust
+toolchain with the musl and Android targets, Deno and the rest; the Android SDK/NDK and JDK are not
+included.
 
 ```sh
 # Agent: static aarch64 binary → Flatpak bundle (no flatpak-builder or emulation needed)
