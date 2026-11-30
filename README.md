@@ -69,7 +69,7 @@ You need a Steam Frame and an Android phone on the same network.
 
 ### 1. Agent on the Steam Frame
 
-Open a terminal on the Frame via SSH (recommended), or Desktop Mode → Konsole
+Open a terminal on the Frame via SSH (recommended), or Desktop Mode -> Konsole
 ([see here](TROUBLESHOOTING.md#installing-from-desktop-mode)), and run:
 
 ```sh
