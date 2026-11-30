@@ -38,6 +38,7 @@ command=framemate-agent
 
 [Context]
 shared=network;
+sockets=pulseaudio;
 devices=all;
 filesystems=xdg-config/systemd/user:create;
 

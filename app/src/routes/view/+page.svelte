@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Same protocol as the agent's /stream page (JSON {codec}, fMP4 init, moof+mdat → MSE).
+  // Live headset view (lib/player.ts: WebCodecs for low latency, MSE as the fallback).
   // The agent only captures while someone watches, so leaving this page stops it.
   import { onDestroy, onMount } from "svelte";
   import { pushState } from "$app/navigation";
@@ -8,18 +8,23 @@
   import Icon from "$lib/components/Icon.svelte";
   import Row from "$lib/components/Row.svelte";
   import Section from "$lib/components/Section.svelte";
+  import { startPlayer, type PlayerMode } from "$lib/player";
+  import { startAudio } from "$lib/audio";
 
   let video: HTMLVideoElement;
+  let canvas: HTMLCanvasElement;
   let status = $state("Connecting…");
-  let socket: WebSocket | null = null;
-  let retry: ReturnType<typeof setTimeout> | undefined;
-  let closed = false;
-  let objectUrl: string | undefined;
+  let mode = $state<PlayerMode | null>(null);
+  let player: { close(): void } | undefined;
+  // Audio is opt-in
+  let audioOn = $state(false);
+  let audioStatus = $state("");
+  let audioContext: AudioContext | undefined;
+  let audio: { close(): void } | undefined;
   const stats = $derived(agent.state?.stream);
   const fullscreen = $derived(!!page.state.fullscreen);
 
-  // Fullscreen is a shallow history entry: Android's back button (and Esc on desktop)
-  // leave it like any other navigation.
+  // Fullscreen is shallow history entry
   function enterFullscreen() {
     pushState("", { fullscreen: true });
   }
@@ -41,97 +46,76 @@
     if (!document.fullscreenElement && page.state.fullscreen) history.back();
   }
 
-  function connect() {
-    const ws = new WebSocket(agent.socketUrl("/api/stream/ws"));
-    socket = ws;
-    ws.binaryType = "arraybuffer";
-    let buffer: SourceBuffer | null = null;
-    const queue: ArrayBuffer[] = [];
-    const pump = () => {
-      if (buffer && !buffer.updating && queue.length) buffer.appendBuffer(queue.shift()!);
-    };
-
-    ws.onmessage = event => {
-      if (typeof event.data !== "string") {
-        queue.push(event.data);
-        pump();
-        return;
-      }
-      const { codec } = JSON.parse(event.data);
-      const type = `video/mp4; codecs="${codec}"`;
-      if (!MediaSource.isTypeSupported(type)) {
-        status = `This device can't play ${codec}`;
-        closed = true;
-        ws.close();
-        return;
-      }
-      const source = new MediaSource();
-      if (objectUrl) URL.revokeObjectURL(objectUrl); // previous connection's source
-      objectUrl = URL.createObjectURL(source);
-      video.src = objectUrl;
-      source.addEventListener(
-        "sourceopen",
-        () => {
-          buffer = source.addSourceBuffer(type);
-          buffer.mode = "sequence";
-          buffer.addEventListener("updateend", () => {
-            keepLive(buffer!);
-            pump();
-          });
-          pump();
-        },
-        { once: true },
-      );
-      status = "";
-    };
-    ws.onclose = () => {
-      if (closed) return;
-      status = "Reconnecting…";
-      retry = setTimeout(connect, 2000);
-    };
+  function play() {
+    player?.close();
+    player = startPlayer({
+      url: agent.socketUrl("/api/stream/ws"),
+      video,
+      canvas,
+      onStatus: text => (status = text),
+      onMode: m => (mode = m),
+    });
   }
 
-  // Catch up by playing faster; seeking restarts decoding at the last keyframe.
-  function keepLive(buffer: SourceBuffer) {
-    if (buffer.updating || !buffer.buffered.length) return;
-    const start = buffer.buffered.start(0);
-    const end = buffer.buffered.end(buffer.buffered.length - 1);
-    const behind = end - video.currentTime;
-    if (video.currentTime < start || behind > 2) video.currentTime = Math.max(start, end - 0.2);
-    video.playbackRate = behind > 0.3 ? 1.1 : 1.0;
-    if (video.paused) video.play().catch(() => {});
-    if (video.currentTime - start > 10) buffer.remove(start, video.currentTime - 5);
+  function listen() {
+    audio?.close();
+    audioStatus = "Connecting…";
+    audio = startAudio({
+      url: agent.socketUrl("/api/stream/audio/ws"),
+      context: audioContext!,
+      onStatus: text => (audioStatus = text),
+    });
+  }
+
+  function toggleAudio() {
+    audioOn = !audioOn;
+    if (audioOn) {
+      audioContext ??= new AudioContext({ latencyHint: "interactive" });
+      audioContext.resume().catch(() => {});
+      listen();
+    } else {
+      audio?.close();
+      audio = undefined;
+      audioStatus = "";
+      audioContext?.suspend().catch(() => {});
+    }
   }
 
   // In the background the socket dies or, worse, keeps the Frame capturing for nobody:
   // stop it, and start fresh (new keyframe, no stale buffer) when the app comes back.
   function onVisibilityChange() {
-    if (closed) return;
-    clearTimeout(retry);
-    if (socket) socket.onclose = null;
-    socket?.close();
-    socket = null;
+    player?.close();
+    player = undefined;
+    audio?.close();
+    audio = undefined;
     if (document.visibilityState === "visible") {
       status = "Connecting…";
-      connect();
+      play();
+      if (audioOn) {
+        audioContext?.resume().catch(() => {});
+        listen();
+      }
     }
   }
 
-  onMount(connect);
+  onMount(play);
   onDestroy(() => {
     if (fullscreen) applyFullscreen(false);
-    closed = true;
-    clearTimeout(retry);
-    socket?.close();
-    if (objectUrl) URL.revokeObjectURL(objectUrl);
+    player?.close();
+    audio?.close();
+    audioContext?.close().catch(() => {});
   });
 </script>
 
 <svelte:document onfullscreenchange={onFullscreenChange} onvisibilitychange={onVisibilityChange} />
 
 <div class="player" class:fullscreen>
-  <video bind:this={video} autoplay muted playsinline></video>
+  <video bind:this={video} autoplay muted playsinline hidden></video>
+  <canvas bind:this={canvas} hidden></canvas>
   {#if status}<div class="overlay">{status}</div>{/if}
+  <button class="control sound" onclick={toggleAudio} aria-label={audioOn ? "Mute" : "Play sound"} aria-pressed={audioOn}>
+    <Icon name={audioOn ? "volume" : "volume-off"} size={22} />
+  </button>
   {#if fullscreen}
     <button class="control exit" onclick={() => history.back()} aria-label="Exit fullscreen">
       <Icon name="back" size={22} />
@@ -150,6 +134,8 @@
   <Row label="Frame rate" value={stats ? `${stats.fps.toFixed(0)} fps (headset ${stats.source_fps.toFixed(0)})` : null} />
   <Row label="Bitrate" value={stats ? `${(stats.kbit_per_sec / 1000).toFixed(1)} Mbit/s` : null} />
   <Row label="Viewers" value={stats?.viewers} />
+  <Row label="Audio" value={audioOn ? audioStatus || "On" : "Off"} />
+  <Row label="Player" value={mode === "webcodecs" ? "WebCodecs (low latency)" : mode === "mse" ? "Media Source (buffered)" : null} />
 </Section>
 <p class="hint muted">Mirroring only runs while someone watches. A sleeping headset shows black frames.</p>
 
@@ -159,10 +145,15 @@
     background: #000;
     aspect-ratio: 16 / 9;
   }
-  video {
+  video,
+  canvas {
     width: 100%;
     height: 100%;
     display: block;
+    object-fit: contain;
+  }
+  [hidden] {
+    display: none;
   }
   .player.fullscreen {
     position: fixed;
@@ -183,6 +174,10 @@
   }
   .enter {
     right: 8px;
+    bottom: 8px;
+  }
+  .sound {
+    left: 8px;
     bottom: 8px;
   }
   .exit {

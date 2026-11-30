@@ -5,6 +5,9 @@
 //! - `GET /api/ws`      full state as JSON on connect and after every change (throttled)
 //! - `GET /api/stream/ws` headset view: JSON `{codec}`, fMP4 init segment, then one
 //!   moof+mdat per frame (see stream.rs, fmp4.rs)
+//! - `GET /api/stream/audio/ws` Frame audio: JSON `{codec, sample_rate, channels}`, then
+//!   binary blocks of interleaved s16le PCM (see audio.rs); JSON `{error}` + close if
+//!   recording can't start
 //! - `POST /api/notify` toast in the headset: JSON `{app, title, body, icon}` -> `{result}`
 //!   (`shown` | `headset_asleep`); 400 invalid, 429 rate limited, 503 Steam unavailable
 //! - `GET /healthz`     liveness, the only route without auth
@@ -28,6 +31,7 @@ use axum::serve::IncomingStream;
 use socket2::{Domain, Protocol, Socket, Type};
 use tokio_rustls::TlsAcceptor;
 
+use crate::audio::LiveAudio;
 use crate::config::Config;
 use crate::fmp4;
 use crate::hub::Hub;
@@ -46,14 +50,16 @@ struct AppState {
     hub: Arc<Hub>,
     token: Arc<str>,
     stream: Arc<LiveStream>,
+    audio: Arc<LiveAudio>,
     notifier: Arc<Notifier>,
 }
 
-pub async fn serve(hub: Arc<Hub>, stream: Arc<LiveStream>, notifier: Arc<Notifier>, config: &Config) -> anyhow::Result<()> {
+pub async fn serve(hub: Arc<Hub>, stream: Arc<LiveStream>, audio: Arc<LiveAudio>, notifier: Arc<Notifier>, config: &Config) -> anyhow::Result<()> {
     let app = Router::new()
         .route("/api/state", get(state))
         .route("/api/ws", get(ws))
         .route("/api/stream/ws", get(stream_ws))
+        .route("/api/stream/audio/ws", get(audio_ws))
         // Icon plus text; JSON escaping can double the raw size
         .route("/api/notify", post(notify).layer(DefaultBodyLimit::max(2 * notify::MAX_ICON + 16 * 1024)))
         .route("/healthz", get(|| async { "ok" }))
@@ -62,6 +68,7 @@ pub async fn serve(hub: Arc<Hub>, stream: Arc<LiveStream>, notifier: Arc<Notifie
             hub,
             token: config.token.as_str().into(),
             stream,
+            audio,
             notifier,
         });
 
@@ -319,6 +326,54 @@ async fn push_stream(mut socket: WebSocket, stream: Arc<LiveStream>) {
         decode_time += u64::from(frame_duration);
         if socket.send(Message::Binary(segment.into())).await.is_err() {
             return;
+        }
+    }
+}
+
+async fn audio_ws(
+    State(app): State<AppState>,
+    headers: HeaderMap,
+    Query(query): Query<HashMap<String, String>>,
+    upgrade: WebSocketUpgrade,
+) -> Response {
+    if !authorized(&app, &headers, &query) {
+        return StatusCode::UNAUTHORIZED.into_response();
+    }
+    upgrade.on_upgrade(move |socket| push_audio(socket, app.audio))
+}
+
+/// Forwards the shared PCM recording to one listener
+async fn push_audio(mut socket: WebSocket, audio: Arc<LiveAudio>) {
+    use tokio::sync::broadcast::error::RecvError;
+
+    let (format, mut blocks) = match audio.subscribe().await {
+        Ok(subscribed) => subscribed,
+        Err(e) => {
+            tracing::warn!("audio: {e:#}");
+            let error = serde_json::json!({ "error": format!("{e:#}") }).to_string();
+            let _ = socket.send(Message::Text(error.into())).await;
+            return;
+        }
+    };
+    let header = serde_json::to_string(&format).expect("serializable");
+    if socket.send(Message::Text(header.into())).await.is_err() {
+        return;
+    }
+    loop {
+        tokio::select! {
+            block = blocks.recv() => match block {
+                Ok(block) => {
+                    if socket.send(Message::Binary(block)).await.is_err() {
+                        return;
+                    }
+                }
+                Err(RecvError::Lagged(_)) => continue,
+                Err(RecvError::Closed) => return,
+            },
+            incoming = socket.recv() => match incoming {
+                None | Some(Err(_)) | Some(Ok(Message::Close(_))) => return,
+                Some(Ok(_)) => {}
+            },
         }
     }
 }

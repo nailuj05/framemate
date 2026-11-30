@@ -9,6 +9,7 @@ anyhow = "1.0.104"
 axum = { version = "0.8.9", features = ["ws"] }
 futures-util = "0.3.34"
 libc = "0.2.190"
+pulseaudio = "0.3.2"
 qrcode = { version = "0.14.1", default-features = false }
 rcgen = { version = "0.14.10", default-features = false, features = ["crypto", "ring"] }
 # ring comes in via rustls/rcgen anyway; using it directly avoids a second SHA-256 in the binary.

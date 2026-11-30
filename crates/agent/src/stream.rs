@@ -48,7 +48,7 @@ pub struct StreamStats {
     pub source_fps: f64,
     pub fps: f64,
     pub kbit_per_sec: f64,
-    /// CPU time per frame for RGB→RGBA + queueing.
+    /// CPU time per frame for RGB -> RGBA + queueing.
     pub encode_ms: f64,
 }
 

@@ -1,4 +1,5 @@
 mod access;
+mod audio;
 mod cdp;
 mod check;
 mod config;
@@ -70,5 +71,5 @@ async fn main() -> anyhow::Result<()> {
     tokio::spawn(power::run(hub.clone(), config.power_supply_dir.clone()));
     tokio::spawn(steamos::run(hub.clone()));
 
-    server::serve(hub, stream, std::sync::Arc::new(notifier), &config).await
+    server::serve(hub, stream, audio::LiveAudio::new(), std::sync::Arc::new(notifier), &config).await
 }
