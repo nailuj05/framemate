@@ -207,13 +207,11 @@ FrameMate name, logo and application identifiers (forks must use their own).
 ## Future
 
 - [x] TLS Support, Cert pinning, QR pairing
-- [ ] iOS Support
-- [ ] PWA for the mobile client
-- [ ] Feed on the App notifying you of newly frame verified games (in your library)
+- [x] Mobile Notifications in VR
+- [ ] PWA for the mobile client (light version)
 - [ ] Control Downloads (pause, resume, reorder)
 - [ ] View and Transfer Screenshots
-- [x] Mobile Notifications in VR
-- [ ] Turn off controller, headset, etc. 
+- [ ] iOS Support
 
 ## AI usage
 
