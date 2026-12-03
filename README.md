@@ -27,10 +27,9 @@
   <img src="docs/screenshots/mirroring.png" alt="Mirroring in fullscreen landscape on a phone" width="760">
 </p>
 
-FrameMate mirrors what the headset shows to your phone. Show your friends what
-you're doing in VR, guide someone through their first session, or just check what's on
-screen. The picture is the actual view in the headset, passthrough included. Encoded using hardware acceleration to keep
-the load low.
+FrameMate can mirror your headset view to your phone. An easy way to show friends what you are doing, guide someone in VR 
+or check in on a session. The mirror is the exact headset view, including the passthrough video. 
+Encoding is done using hardware acceleration to minimize load.
 
 ## Notifications in VR
 
@@ -38,9 +37,9 @@ the load low.
   <img src="docs/screenshots/notif-vr.jpg" alt="A phone notification shown as a Steam toast in the SteamVR dashboard" width="760">
 </p>
 
-Your phone's notifications show up in the headset as Steam notifications, so you
-don't have to take the headset off to check your phone. It is a opt-in feature: turn it on with the bell in the
-app's top bar. You can select which apps notifications you want in there.
+Notifications you get on your phone can be mirrored in VR. They will show up in the headset as Steam notifications.
+This way you will never miss a bunch of calls and texts while you are immersed in VR. 
+It is a opt-in feature and you can select which apps notifications you want in there.
 
 ## Features
 
