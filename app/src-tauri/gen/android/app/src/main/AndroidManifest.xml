@@ -12,6 +12,11 @@
   <!-- required="false" keeps one APK for phones and TV; set true if TV-only -->
   <uses-feature android:name="android.software.leanback" android:required="false" />
 
+  <!-- make sure camera is not mandatory -->
+  <uses-feature android:name="android.hardware.camera.any" android:required="false" />
+  <uses-feature android:name="android.hardware.camera" android:required="false" />
+  <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
+
   <application
     android:icon="@mipmap/ic_launcher"
     android:banner="@drawable/tv_banner"
