@@ -41,11 +41,14 @@ class MainActivity : TauriActivity() {
     /** Landscape without system bars for the headset view; WebViews can't lock orientation. */
     @JavascriptInterface
     fun setFullscreen(enabled: Boolean) = runOnUiThread {
+
+      val tv = isTelevision()
+
       requestedOrientation =
-        if (enabled) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        if (enabled || tv) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
       val bars = WindowCompat.getInsetsController(window, window.decorView)
-      if (enabled) {
+      if (enabled || tv) {
         bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         bars.hide(WindowInsetsCompat.Type.systemBars())
       } else {
@@ -102,5 +105,12 @@ class MainActivity : TauriActivity() {
     fun openAppSettings() = runOnUiThread {
       startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
     }
+
+    /** Check if the device is a TV */
+    @JavascriptInterface
+    fun isTelevision() =
+      packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) ||
+        packageManager.hasSystemFeature(PackageManager.FEATURE_TELEVISION)
+
   }
 }
