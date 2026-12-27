@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+          xmlns:tools="http://schemas.android.com/tools">
+  
   <uses-permission android:name="android.permission.INTERNET" />
   <!-- Android 17 (target SDK 37) blocks local network access by default, the
        app only talks to the Frame on the LAN, so this is required to connect.
@@ -12,10 +14,11 @@
   <!-- required="false" keeps one APK for phones and TV; set true if TV-only -->
   <uses-feature android:name="android.software.leanback" android:required="false" />
 
-  <!-- make sure camera is not mandatory -->
-  <uses-feature android:name="android.hardware.camera.any" android:required="false" />
-  <uses-feature android:name="android.hardware.camera" android:required="false" />
-  <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
+  <!-- tools:node="replace" is required here: the barcode-scanner plugin's manifest
+        declares camera.any, and uses-feature required values OR-merge to true -->
+  <uses-feature android:name="android.hardware.camera.any"
+                android:required="false"
+                tools:node="replace" />
 
   <application
     android:icon="@mipmap/ic_launcher"
