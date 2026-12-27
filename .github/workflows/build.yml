@@ -99,6 +99,18 @@ jobs:
           cp src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release.apk \
             ../framemate.apk
 
+      - name: Check APK for TV compatibility
+        run: |
+          AAPT2="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/aapt2"
+          echo "--- native code ---"
+          "$AAPT2" dump badging ../framemate.apk | grep -E '^native-code:' || true
+          echo "--- hardware features ---"
+          "$AAPT2" dump badging ../framemate.apk | grep -E '^uses-(feature|implied-feature)' || true
+          if "$AAPT2" dump badging ../framemate.apk | grep -qE '^uses-feature:'; then
+            echo "::error::APK still requires hardware features; Android TV install will fail"
+            exit 1
+          fi
+
       # Unzipped single file; the artifact is named after it.
       - uses: actions/upload-artifact@v7
         with:
