@@ -1,0 +1,58 @@
+# Desktop app as a Flatpak. The GNOME runtime brings WebKitGTK 4.1 and GStreamer, so mirroring
+# (H.264 through WebCodecs/MSE) works on any distro, NixOS included, without host packages.
+#
+# Built by scripts/flatpak-app.sh: the frontend (app/build) is built on the host first and
+# embedded by the custom-protocol feature; only the Rust shell compiles inside the SDK.
+id: dev.framemate.App
+runtime: org.gnome.Platform
+runtime-version: '51'
+sdk: org.gnome.Sdk
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.rust-stable
+command: framemate-app
+
+finish-args:
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --share=ipc
+  - --device=dri
+  # The Frame's agent on the LAN (the app's loopback proxy connects out to it).
+  - --share=network
+  # Mirroring audio.
+  - --socket=pulseaudio
+
+build-options:
+  append-path: /usr/lib/sdk/rust-stable/bin
+
+modules:
+  - name: framemate-app
+    buildsystem: simple
+    build-options:
+      # cargo fetches crates during the build. Fine for local builds; Flathub would need
+      # vendored sources (flatpak-cargo-generator) instead.
+      build-args:
+        - --share=network
+      env:
+        CARGO_HOME: /run/build/framemate-app/cargo
+    build-commands:
+      - cargo build --release --locked --manifest-path src-tauri/Cargo.toml --features tauri/custom-protocol
+      - install -Dm755 src-tauri/target/release/framemate-app /app/bin/framemate-app
+      - install -Dm644 flatpak/dev.framemate.App.desktop /app/share/applications/dev.framemate.App.desktop
+      - install -Dm644 flatpak/dev.framemate.App.metainfo.xml /app/share/metainfo/dev.framemate.App.metainfo.xml
+      - install -Dm644 src-tauri/icons/32x32.png /app/share/icons/hicolor/32x32/apps/dev.framemate.App.png
+      - install -Dm644 src-tauri/icons/64x64.png /app/share/icons/hicolor/64x64/apps/dev.framemate.App.png
+      - install -Dm644 src-tauri/icons/128x128.png /app/share/icons/hicolor/128x128/apps/dev.framemate.App.png
+      - install -Dm644 src-tauri/icons/128x128@2x.png /app/share/icons/hicolor/256x256/apps/dev.framemate.App.png
+    sources:
+      - type: dir
+        path: ../app
+        dest: .
+        # Host build output and caches: large, and the NixOS-linked target/ must not leak in.
+        skip:
+          - node_modules
+          - .svelte-kit
+          - src-tauri/target
+          - src-tauri/gen
+      - type: dir
+        path: .
+        dest: flatpak

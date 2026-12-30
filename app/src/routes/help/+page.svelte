@@ -4,6 +4,7 @@
   import { external } from "$lib/external";
 </script>
 
+<div class="page narrow">
 <Section title="Installation">
   <p>
     This app needs a helper called framemate-agent, a small service running on the Frame. <br>
@@ -68,6 +69,8 @@
     <a href="https://github.com/nailuj05/framemate/issues/new" onclick={external}>Submit an Issue here</a>
   </p>
 </Section>
+
+</div>
 
 <style>
  p {

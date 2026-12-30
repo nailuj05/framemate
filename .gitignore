@@ -4,3 +4,5 @@ ref/
 \#*\#
 .\#*
 .direnv/
+# flatpak-builder state when run outside scripts/flatpak-app.sh (which keeps it in target/)
+.flatpak-builder/

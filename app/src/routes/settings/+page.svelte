@@ -3,12 +3,15 @@
   import Row from "$lib/components/Row.svelte";
   import Section from "$lib/components/Section.svelte";
   import { openExternal } from "$lib/external";
+  import { isMobile } from "$lib/platform";
   import { describeResult, notifications } from "$lib/notifications.svelte";
   import { APP_VERSION, updates } from "$lib/updates.svelte";
 
   let code = $state("");
   let failure = $state<string | null>(null);
   let cameraBlocked = $state(false);
+  // The QR scanner plugin only exists on phones; desktop pairs by pasting the code.
+  const canScan = isMobile;
 
   function describe(error: unknown) {
     if (typeof error === "string") return error;
@@ -66,14 +69,21 @@
   }
 </script>
 
+<div class="page narrow">
 <Section title="Connection">
   <form onsubmit={event => { event.preventDefault(); pair(code); }}>
-    <button class="button" type="button" onclick={scanCode}>Scan pairing code</button>
-    <p class="hint">
-      Run <code>flatpak run --user dev.framemate.Agent pair</code> on the Frame and scan the QR code.
-    </p>
+    {#if canScan}
+      <button class="button" type="button" onclick={scanCode}>Scan pairing code</button>
+      <p class="hint">
+        Run <code>flatpak run --user dev.framemate.Agent pair</code> on the Frame and scan the QR code.
+      </p>
+    {:else}
+      <p class="hint">
+        Run <code>flatpak run --user dev.framemate.Agent pair</code> on the Frame and paste the code it prints.
+      </p>
+    {/if}
     <label>
-      <span>Or enter the code it prints</span>
+      <span>{canScan ? "Or enter the code it prints" : "Pairing code"}</span>
       <input bind:value={code} placeholder="FM1 frame.local 7381 …" autocapitalize="characters" autocorrect="off" spellcheck="false" />
     </label>
     <button class="button secondary" type="submit" disabled={!code.trim()}>Pair</button>
@@ -179,7 +189,14 @@
   <div class="actions">
     {#if updates.available && updates.latest}
       <p class="hint">
-        {#if updates.appOutdated}Download the new <code>framemate.apk</code> from the release page.{/if}
+        {#if updates.appOutdated}
+          {#if isMobile}
+            Download the new <code>framemate.apk</code> from the release page.
+          {:else}
+            Download the new <code>framemate-app.flatpak</code> from the release page and install it with
+            <code>flatpak install --user framemate-app.flatpak</code>.
+          {/if}
+        {/if}
         {#if updates.agentOutdated}Update the agent on the Frame: download the new
           <code>framemate-agent.flatpak</code> and run the install commands again (see Help).{/if}
       </p>
@@ -190,6 +207,8 @@
     </button>
   </div>
 </Section>
+
+</div>
 
 <style>
   form {

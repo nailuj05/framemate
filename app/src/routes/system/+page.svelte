@@ -15,6 +15,7 @@
 </script>
 
 {#if s}
+  <div class="page columns">
   <Section title="Headset">
     <Row label="Status" value={hmdActivity(topics?.vr_state?.hmd_activity)} />
     <Row label="VR app" value={topics?.vr_state?.scene_app_name ?? "None"} />
@@ -59,6 +60,7 @@
     <Row label="Running for" value={since(s.agent.started_at_ms)} />
     <Row label="Steam connection" value={s.steam.connected ? "Connected" : (s.steam.error ?? "Not connected")} />
   </Section>
+  </div>
 {:else}
   <p class="empty">Not connected</p>
 {/if}

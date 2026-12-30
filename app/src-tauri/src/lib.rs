@@ -68,8 +68,27 @@ fn last_error(app: State<'_, App>) -> Option<String> {
     app.status.take()
 }
 
+/// WebKitGTK derives the page zoom from the screen DPI. On Wayland desktops without GNOME's
+/// settings daemon (niri, Hyprland, ...) GTK leaves the DPI unset at -1, and WebKitGTK 2.5x turns
+/// that into devicePixelRatio -1/48 with a negative viewport: the whole layout collapses into
+/// the top-left corner. Give it the neutral 96 DPI before the first webview exists; a real DPI
+/// from the desktop is kept.
+#[cfg(target_os = "linux")]
+fn fix_unset_screen_dpi() {
+    if gtk::init().is_err() {
+        return; // no display; Tauri reports that itself
+    }
+    if let Some(screen) = gtk::gdk::Screen::default() {
+        if screen.resolution() < 48.0 {
+            screen.set_resolution(96.0);
+        }
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    #[cfg(target_os = "linux")]
+    fix_unset_screen_dpi();
     let builder = tauri::Builder::default();
     #[cfg(mobile)]
     let builder = builder.plugin(tauri_plugin_barcode_scanner::init());

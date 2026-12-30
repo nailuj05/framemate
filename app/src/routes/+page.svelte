@@ -38,6 +38,7 @@
           : "Connecting to your Frame…"}
   </p>
 {:else}
+  <div class="page grid">
   <Section title="Steam Frame">
     <div class="hero">
       <Icon name="headset" size={56} />
@@ -123,6 +124,7 @@
       <p class="empty">No active downloads</p>
     {/if}
   </Section>
+  </div>
 {/if}
 
 <style>
@@ -183,5 +185,19 @@
   .more {
     font-size: 13px;
     color: var(--muted);
+  }
+  .more:hover {
+    color: var(--text);
+  }
+  /* Desktop dashboard: the hero fills its cell like the controller list beside it. */
+  @media (min-width: 900px) {
+    .hero {
+      min-height: 129px;
+      padding: 20px 28px;
+      gap: 28px;
+    }
+    .big {
+      font-size: 36px;
+    }
   }
 </style>
