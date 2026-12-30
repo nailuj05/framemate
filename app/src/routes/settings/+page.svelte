@@ -5,10 +5,14 @@
   import { openExternal } from "$lib/external";
   import { describeResult, notifications } from "$lib/notifications.svelte";
   import { APP_VERSION, updates } from "$lib/updates.svelte";
+  import { device, initDevice } from "$lib/device.svelte";
+  import { onMount } from "svelte";
 
   let code = $state("");
   let failure = $state<string | null>(null);
   let cameraBlocked = $state(false);
+  let isTv = $state(false);
+
 
   function describe(error: unknown) {
     if (typeof error === "string") return error;
@@ -64,19 +68,32 @@
       if (message !== "cancelled") failure = message;
     }
   }
+
+  onMount(() => {
+      // Bridge is injected by MainActivity before the page runs, but onMount is
+      // the safe point to read it either way.
+      isTv = !!window.FrameMateAndroid?.isTelevision?.();
+  });
 </script>
 
 <Section title="Connection">
   <form onsubmit={event => { event.preventDefault(); pair(code); }}>
-    <button class="button" type="button" onclick={scanCode}>Scan pairing code</button>
-    <p class="hint">
-      Run <code>flatpak run --user dev.framemate.Agent pair</code> on the Frame and scan the QR code.
-    </p>
+    {#if device.isTv}
+      <p class="hint">
+        Run <code>flatpak run --user dev.framemate.Agent pair</code> on the Frame and enter the code it prints.
+      </p>
+    {:else}
+      <button class="button" type="button" onclick={scanCode}>Scan pairing code</button>
+      <p class="hint">
+        Run <code>flatpak run --user dev.framemate.Agent pair</code> and scan the QR code.
+      </p>
+    {/if}
     <label>
       <span>Or enter the code it prints</span>
       <input bind:value={code} placeholder="FM1 frame.local 7381 …" autocapitalize="characters" autocorrect="off" spellcheck="false" />
     </label>
     <button class="button secondary" type="submit" disabled={!code.trim()}>Pair</button>
+
     {#if failure}
       <p class="status offline">{failure}</p>
     {/if}
@@ -104,7 +121,7 @@
   </form>
 </Section>
 
-{#if notifications.supported && notifications.settings}
+{#if !device.isTv && notifications.supported && notifications.settings}
   <!-- Open while access is missing: the bell sends people here for the "restricted settings" step. -->
   <Section title="Notifications" collapsible open={!notifications.access}>
     {#snippet aside()}<span class="aside">{notifications.enabled ? "On" : "Off"}</span>{/snippet}
