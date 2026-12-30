@@ -17,7 +17,7 @@ ring = "0.17.14"
 rustls = { version = "0.23.45", default-features = false, features = ["ring", "std"] }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.151"
-socket2 = "0.6.5"
+socket2 = { version = "0.6.5", features = ["all"] }
 tokio = { version = "1.53.1", features = ["macros", "rt-multi-thread", "net", "time", "sync", "io-util", "signal"] }
 tokio-rustls = { version = "0.26.6", default-features = false, features = ["ring"] }
 tokio-tungstenite = "0.30.0"
