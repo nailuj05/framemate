@@ -24,6 +24,11 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
 * {
   box-sizing: border-box;
 }
@@ -71,4 +76,23 @@ input {
   padding: 16px var(--gutter);
   background: var(--surface);
   color: var(--muted);
+}
+
+/* only when .tv */
+.tv .app {
+  height: auto;
+  min-height: 100dvh;
+}
+.tv main {
+  overflow-y: visible;  /* page scrolls, not main */
+}
+.tv .topbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+.tv .tabs {
+  position: sticky;
+  bottom: 0;
+  z-index: 10;
 }

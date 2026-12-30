@@ -42,7 +42,15 @@
     }
   }
 
+
+  let isTv = $state(false);
+
   onMount(() => {
+
+    // Bridge is injected by MainActivity before the page runs, but onMount is
+    // the safe point to read it either way.
+    isTv = !!window.FrameMateAndroid?.isTelevision?.();
+
     notifications.refresh();
     // Pairing lives on the Rust side now, so the connection details arrive asynchronously.
     agent.start().then(() => {
@@ -64,6 +72,8 @@
     };
   });
 </script>
+
+<svelte:body class:tv={isTv} />
 
 <div class="app">
   <header class="topbar">
