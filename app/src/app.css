@@ -96,3 +96,56 @@ input {
   bottom: 0;
   z-index: 10;
 }
+/* Desktop layouts. Pages are a single edge-to-edge column on phones; from 900px wide they
+   lay their sections out in these containers. Sections keep the flat Steam surfaces and
+   only gain spacing. */
+.page {
+  display: contents;
+}
+@media (min-width: 900px) {
+  :root {
+    --gutter: 20px;
+  }
+  .page {
+    display: block;
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 0 28px;
+  }
+  /* Status messages outside a layout container (not connected yet). */
+  main > .empty {
+    max-width: 760px;
+    margin: 28px auto;
+  }
+  /* Narrow reading column: forms and prose. */
+  .page.narrow {
+    max-width: 760px;
+  }
+  .page.grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 28px;
+    align-items: start;
+  }
+  .page .span {
+    grid-column: 1 / -1;
+  }
+  /* Many short groups of rows (System): flow them into columns like a masonry. */
+  .page.columns {
+    columns: 2 420px;
+    column-gap: 28px;
+  }
+  .page.columns > * {
+    break-inside: avoid;
+  }
+  /* Column tops line up: no leading section margin in a column layout. */
+  .page.columns > section {
+    margin: 0 0 20px;
+    padding-top: 20px;
+  }
+}
+@media (min-width: 1400px) {
+  .page.columns {
+    columns: 3 380px;
+  }
+}

@@ -16,6 +16,7 @@
   }
 </script>
 
+<div class="page grid">
 <Section title="Queue">
   {#if queued.length}
     {#each queued as item (item.appid)}
@@ -58,6 +59,7 @@
     {/each}
   </Section>
 {/if}
+</div>
 
 <style>
   .item {

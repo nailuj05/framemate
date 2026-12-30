@@ -7,12 +7,12 @@ const LATEST_URL = "https://api.github.com/repos/nailuj05/framemate/releases/lat
 const STORAGE_KEY = "framemate.updates";
 const TIMEOUT_MS = 10_000;
 
-/** Same source as the APK's versionName. */
+/** Same source as the APK's versionName and the desktop build's version. */
 export const APP_VERSION: string = tauriConf.version;
 
 export interface Release {
   version: string;
-  /** Release page on GitHub (APK + Flatpak downloads). */
+  /** Release page on GitHub (APK and Flatpak downloads). */
   url: string;
 }
 

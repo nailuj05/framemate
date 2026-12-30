@@ -1,6 +1,7 @@
 <script lang="ts">
   // Small notice above the tab bar when the startup check found a newer release.
   import { goto } from "$app/navigation";
+  import { isMobile } from "$lib/platform";
   import { updates } from "$lib/updates.svelte";
 
   const what = $derived(
@@ -11,7 +12,7 @@
 <div class="notice" role="status">
   <button class="body" onclick={() => goto("/settings")}>
     <strong>Update available: v{updates.latest?.version}</strong>
-    <span>{what} can be updated. Tap for details.</span>
+    <span>{what} can be updated. {isMobile ? "Tap" : "Click"} for details.</span>
   </button>
   <button class="close" onclick={() => (updates.dismissed = true)} aria-label="Dismiss">✕</button>
 </div>

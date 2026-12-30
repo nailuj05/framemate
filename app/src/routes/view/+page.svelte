@@ -109,6 +109,7 @@
 
 <svelte:document onfullscreenchange={onFullscreenChange} onvisibilitychange={onVisibilityChange} />
 
+<div class="page mirror">
 <div class="player" class:fullscreen>
   <video bind:this={video} autoplay muted playsinline hidden></video>
   <canvas bind:this={canvas} hidden></canvas>
@@ -129,6 +130,7 @@
   {/if}
 </div>
 
+<div class="stats">
 <Section title="Mirroring">
   <Row label="Resolution" value={stats ? `${stats.width}×${stats.height}` : null} />
   <Row label="Frame rate" value={stats ? `${stats.fps.toFixed(0)} fps (headset ${stats.source_fps.toFixed(0)})` : null} />
@@ -138,6 +140,8 @@
   <Row label="Player" value={mode === "webcodecs" ? "WebCodecs (low latency)" : mode === "mse" ? "Media Source (buffered)" : null} />
 </Section>
 <p class="hint muted">Mirroring only runs while someone watches. A sleeping headset shows black frames.</p>
+</div>
+</div>
 
 <style>
   .player {
@@ -194,5 +198,22 @@
   .hint {
     padding: 12px var(--gutter);
     font-size: 13px;
+  }
+  /* Desktop: the picture takes the room, the numbers sit beside it. */
+  @media (min-width: 900px) {
+    .page.mirror {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 320px;
+      gap: 28px;
+      align-items: start;
+    }
+    .player:not(.fullscreen) {
+      margin-top: 20px;
+      max-height: calc(100dvh - 140px);
+      border: 1px solid var(--divider);
+    }
+    .hint {
+      padding: 12px 0;
+    }
   }
 </style>

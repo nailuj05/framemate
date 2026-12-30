@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=FrameMate
+Comment=Companion app for the Steam Frame
+Exec=framemate-app
+Icon=dev.framemate.App
+Terminal=false
+Categories=Game;Utility;
+Keywords=Steam;Frame;VR;Headset;Mirroring;
+StartupWMClass=framemate-app

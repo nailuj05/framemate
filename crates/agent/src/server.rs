@@ -42,6 +42,12 @@ use crate::tls::Identity;
 /// Coalesces bursts (download progress fires every second) into one push.
 const PUSH_THROTTLE: Duration = Duration::from_millis(250);
 const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(5);
+/// Unsent bytes the kernel queues per connection, ~170 ms of video at the default bitrate.
+const NOTSENT_LOWAT: u32 = 128 * 1024;
+/// A viewer further behind than this skips to a fresh keyframe.
+const MAX_BACKLOG: Duration = Duration::from_millis(500);
+/// Per viewer.
+const KEYFRAME_REQUEST_INTERVAL: Duration = Duration::from_millis(500);
 /// Completed handshakes waiting for `axum::serve` to pick them up.
 const HANDSHAKE_QUEUE: usize = 64;
 
@@ -174,6 +180,12 @@ fn listen(addr: SocketAddr) -> anyhow::Result<tokio::net::TcpListener> {
     if addr.is_ipv6() {
         socket.set_only_v6(false).context("clearing IPV6_V6ONLY")?;
     }
+    // Inherited by accepted connections: video frames go out whole.
+    socket.set_tcp_nodelay(true).context("setting TCP_NODELAY")?;
+    // Also inherited. On a slow link the kernel would otherwise queue seconds of video.
+    if let Err(e) = socket.set_tcp_notsent_lowat(NOTSENT_LOWAT) {
+        tracing::warn!("setting TCP_NOTSENT_LOWAT: {e}");
+    }
     // A restart must not fail while the previous socket lingers.
     socket.set_reuse_address(true)?;
     socket.set_nonblocking(true)?;
@@ -277,17 +289,26 @@ async fn stream_ws(
 }
 
 /// Remuxes the shared H.264 stream into fMP4 for one viewer. Starts at a keyframe;
-/// if the viewer falls behind it skips ahead to the next keyframe.
+/// if the viewer falls behind it skips ahead to the next keyframe. The viewer can ask for
+/// one with the text message `keyframe`.
 async fn push_stream(mut socket: WebSocket, stream: Arc<LiveStream>) {
     use tokio::sync::broadcast::error::RecvError;
 
+    let mut last_request: Option<tokio::time::Instant> = None;
     let frame_duration = fmp4::TIMESCALE / stream.fps();
+    let max_backlog = (MAX_BACKLOG.as_secs_f64() * f64::from(stream.fps())).ceil() as usize;
     let mut packets = stream.subscribe();
     let (mut initialized, mut synced) = (false, false);
     let (mut sequence, mut decode_time) = (1u32, 0u64);
     loop {
         let packet = tokio::select! {
             packet = packets.recv() => match packet {
+                Ok(_) if synced && packets.len() > max_backlog => {
+                    packets = packets.resubscribe();
+                    synced = false;
+                    stream.request_keyframe();
+                    continue;
+                }
                 Ok(packet) => packet,
                 Err(RecvError::Lagged(_)) => {
                     synced = false;
@@ -298,6 +319,13 @@ async fn push_stream(mut socket: WebSocket, stream: Arc<LiveStream>) {
             },
             incoming = socket.recv() => match incoming {
                 None | Some(Err(_)) | Some(Ok(Message::Close(_))) => return,
+                Some(Ok(Message::Text(text))) if text.as_str() == "keyframe" => {
+                    if last_request.is_none_or(|at| at.elapsed() >= KEYFRAME_REQUEST_INTERVAL) {
+                        last_request = Some(tokio::time::Instant::now());
+                        stream.request_keyframe();
+                    }
+                    continue;
+                }
                 Some(Ok(_)) => continue,
             },
         };
@@ -386,4 +414,20 @@ async fn shutdown_signal() {
         _ = term.recv() => {}
     }
     tracing::info!("shutting down");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn accepted_connections_inherit_options() {
+        let listener = listen(SocketAddr::from(([127, 0, 0, 1], 0))).unwrap();
+        let addr = listener.local_addr().unwrap();
+        let (client, accepted) = tokio::join!(tokio::net::TcpStream::connect(addr), listener.accept());
+        client.unwrap();
+        let accepted = accepted.unwrap().0;
+        assert!(accepted.nodelay().unwrap());
+        assert_eq!(socket2::SockRef::from(&accepted).tcp_notsent_lowat().unwrap(), NOTSENT_LOWAT);
+    }
 }

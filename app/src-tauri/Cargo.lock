@@ -893,6 +893,7 @@ dependencies = [
 name = "framemate-app"
 version = "0.5.0"
 dependencies = [
+ "gtk",
  "jni",
  "rcgen",
  "ring",

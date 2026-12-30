@@ -64,7 +64,7 @@ It is a opt-in feature and you can select which apps notifications you want in t
 
 ## Installation
 
-You need a Steam Frame and an Android phone on the same network.
+You need a Steam Frame and an Android phone (or a Linux desktop) on the same network.
 
 ### 1. Agent on the Steam Frame
 
@@ -119,6 +119,18 @@ curl -LsSf https://raw.githubusercontent.com/nailuj05/framemate/main/scripts/ins
 3. In the app's **Settings** tab, tap **Scan pairing code** and point the camera at the QR code
    from step 1. The code contains all information the app needs to find your frame, authenticate with it and verify its certificate.
 
+### 3. App on your Linux desktop (optional)
+
+The same app also runs as a desktop window, with the mirrored picture next to the stats.
+
+```sh
+curl -LO https://github.com/nailuj05/framemate/releases/latest/download/framemate-app.flatpak
+flatpak install --user -y framemate-app.flatpak
+flatpak run dev.framemate.App
+```
+
+There is no camera scan on the desktop: in **Settings**, paste the pairing code that `flatpak run --user dev.framemate.Agent pair` prints on the Frame.
+
 ### Troubleshooting
 
 If you encounter any issues please check out [TROUBLESHOOTING](TROUBLESHOOTING.md).
@@ -160,6 +172,12 @@ cd app
 deno install
 deno task tauri android build --apk --target aarch64
 deno task tauri dev                   # desktop window for UI work
+cd ..
+
+# Desktop app: Flatpak bundle on the GNOME runtime (needs flatpak-builder, org.gnome.Sdk//51 and
+# org.freedesktop.Sdk.Extension.rust-stable//26.08 from Flathub)
+scripts/flatpak-app.sh              # → target/flatpak/framemate-app.flatpak
+scripts/flatpak-app.sh install      # build and install for the current user
 ```
 
 `scripts/*.sh` reach the Frame as `steamos@frame.local` (override with `FRAME_HOST`).

@@ -13,8 +13,10 @@
     "windows": [
       {
         "title": "FrameMate",
-        "width": 412,
-        "height": 892
+        "width": 1280,
+        "height": 800,
+        "minWidth": 380,
+        "minHeight": 560
       }
     ],
     "security": {

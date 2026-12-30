@@ -19,6 +19,8 @@ export interface PlayerOptions {
 
 type Handler = (data: ArrayBuffer) => void;
 
+const KEYFRAME_REQUEST_MS = 1000;
+
 export function startPlayer({ url, video, canvas, onStatus, onMode }: PlayerOptions) {
   let ws: WebSocket | null = null;
   let retry: ReturnType<typeof setTimeout> | undefined;
@@ -69,6 +71,14 @@ export function startPlayer({ url, video, canvas, onStatus, onMode }: PlayerOpti
     let lengthSize = 4;
     let haveKey = false;
     let n = 0;
+    let asked = 0;
+    // Otherwise a skip freezes the picture until the next scheduled keyframe.
+    const requestKeyframe = () => {
+      const now = performance.now();
+      if (now - asked < KEYFRAME_REQUEST_MS || socket.readyState !== WebSocket.OPEN) return;
+      asked = now;
+      socket.send("keyframe");
+    };
     const decoder = new VideoDecoder({
       output: frame => {
         if (canvas.width !== frame.displayWidth || canvas.height !== frame.displayHeight) {
@@ -102,7 +112,11 @@ export function startPlayer({ url, video, canvas, onStatus, onMode }: PlayerOpti
       const key = hasIdr(mdat, lengthSize);
       // Fell behind (slow device or a burst): skip ahead to the next keyframe.
       if (decoder.decodeQueueSize > 4 && !key) haveKey = false;
-      if ((!haveKey && !key) || decoder.state !== "configured") return;
+      if (decoder.state !== "configured") return;
+      if (!haveKey && !key) {
+        requestKeyframe();
+        return;
+      }
       haveKey = true;
       decoder.decode(new EncodedVideoChunk({ type: key ? "key" : "delta", timestamp: n++ * 33333, data: mdat }));
     };

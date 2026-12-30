@@ -191,6 +191,8 @@ async fn relay(
         return Ok(());
     }
 
+    // No Nagle: video frames go out whole.
+    let _ = inbound.set_nodelay(true);
     let mut upstream = connect(connector, pairing, preferred).await?;
     upstream.write_all(&head).await.map_err(|e| Failure::Unreachable(e.to_string()))?;
     let _ = tokio::io::copy_bidirectional(&mut inbound, &mut upstream).await;
@@ -224,6 +226,7 @@ async fn connect(
                 continue;
             }
         };
+        let _ = tcp.set_nodelay(true);
         let name = ServerName::try_from(HANDSHAKE_NAME).map_err(|e| Failure::Rejected(e.to_string()))?;
         let Ok(handshake) = tokio::time::timeout(HANDSHAKE_TIMEOUT, connector.connect(name, tcp)).await else {
             last = format!("{host}: TLS handshake stalled for {}s", HANDSHAKE_TIMEOUT.as_secs());

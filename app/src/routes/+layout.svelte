@@ -148,12 +148,18 @@
     <UpdateNotice />
   {/if}
 
+  <!-- Bottom tab bar on phones, a labelled sidebar (Steam client style) on wide windows. -->
   <nav class="tabs">
     {#each tabs as tab}
       <a href={tab.href} class:active={page.url.pathname === tab.href} aria-label={tab.label}>
         <Icon name={tab.icon} size={26} />
+        <span class="tab-label">{tab.label}</span>
       </a>
     {/each}
+    <a href="/help" class="sidebar-only" class:active={page.url.pathname === "/help"} aria-label="Help">
+      <Icon name="help" size={26} />
+      <span class="tab-label">Help</span>
+    </a>
   </nav>
 </div>
 
@@ -252,5 +258,83 @@
   .tabs a.active {
     color: var(--accent);
     border-top-color: var(--accent);
+  }
+  .tab-label,
+  .tabs .sidebar-only {
+    display: none;
+  }
+
+  /* Desktop: top bar across, sidebar on the left, content on the right. */
+  @media (min-width: 900px) {
+    .app {
+      display: grid;
+      grid-template-columns: 220px minmax(0, 1fr);
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      grid-template-areas:
+        "top top"
+        "nav main"
+        "nav notice";
+    }
+    .topbar {
+      grid-area: top;
+      padding: 12px 24px;
+      border-bottom: 1px solid var(--divider);
+    }
+    .help {
+      display: none;
+    }
+    main {
+      grid-area: main;
+      padding: 4px 0 32px;
+    }
+    .app > :global(.notice) {
+      grid-area: notice;
+      margin: 0 24px 16px;
+    }
+    .tabs {
+      grid-area: nav;
+      flex-direction: column;
+      gap: 2px;
+      padding: 16px 0;
+      border-right: 1px solid var(--divider);
+    }
+    .tabs a {
+      flex: none;
+      justify-content: flex-start;
+      align-items: center;
+      gap: 14px;
+      padding: 10px 20px;
+      color: var(--muted);
+      border-top: 0;
+      border-left: 3px solid transparent;
+    }
+    .tabs a:hover {
+      color: var(--text);
+      background: var(--surface);
+    }
+    .tabs a.active {
+      color: var(--text);
+      background: linear-gradient(90deg, rgb(26 159 255 / 0.18), transparent);
+      border-left-color: var(--accent);
+    }
+    .tabs a.active :global(svg) {
+      color: var(--accent);
+    }
+    /* The phone bar's 26px icons are too heavy next to a label. */
+    .tabs a :global(.icon) {
+      width: 22px !important;
+      height: 22px !important;
+    }
+    .tab-label {
+      display: inline;
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+    .tabs .sidebar-only {
+      display: flex;
+      margin-top: auto;
+    }
   }
 </style>

@@ -55,6 +55,16 @@
               openssl
             ];
 
+            # WebKitGTK decodes video through GStreamer: without these, mirroring reports
+            # "can't play avc1…" (no appsink, no H.264 decoder) for both WebCodecs and MSE.
+            GST_PLUGIN_SYSTEM_PATH_1_0 = pkgs.lib.makeSearchPath "lib/gstreamer-1.0" (with pkgs.gst_all_1; [
+              gstreamer.out
+              gst-plugins-base
+              gst-plugins-good
+              gst-plugins-bad
+              gst-libav
+            ]);
+
             CC_aarch64_unknown_linux_musl = "clang";
           };
         });
