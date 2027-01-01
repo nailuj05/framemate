@@ -12,6 +12,16 @@ export interface AgentState {
   power: { battery: KernelBattery | null; external_power: boolean | null } | null;
   steamos: { available: boolean; error: string | null; properties: Record<string, unknown> };
   stream: StreamStats | null;
+  /** Missing on agents older than the gaze highlight. */
+  gaze?: GazeState;
+}
+
+/** The mirror's gaze highlight (agent: gaze.rs). */
+export interface GazeState {
+  enabled: boolean;
+  status: "off" | "idle" | "starting" | "tracking" | "no_eyes" | "unsupported" | "error";
+  /** Why, for `unsupported` and `error`. */
+  detail: string | null;
 }
 
 export interface SteamTopics {

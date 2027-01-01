@@ -9,6 +9,7 @@ use serde::Serialize;
 use serde_json::Value;
 use tokio::sync::watch;
 
+use crate::gaze::GazeState;
 use crate::power::PowerState;
 use crate::stream::StreamStats;
 
@@ -20,6 +21,8 @@ pub struct State {
     pub steamos: SteamOsState,
     /// Present while the headset-view stream runs (i.e. someone is watching).
     pub stream: Option<StreamStats>,
+    /// The mirror's gaze highlight (see gaze.rs).
+    pub gaze: GazeState,
 }
 
 #[derive(Debug, Default, Serialize)]
@@ -75,6 +78,20 @@ impl Hub {
         {
             let mut state = self.state.write().unwrap();
             f(&mut state);
+            state.agent.updated_at_ms = now_ms();
+        }
+        self.version.send_modify(|v| *v += 1);
+    }
+
+    /// For values reported far more often than they change: only a change notifies the app.
+    pub fn update_if_changed<T: PartialEq>(&self, field: impl FnOnce(&mut State) -> &mut T, value: T) {
+        {
+            let mut state = self.state.write().unwrap();
+            let slot = field(&mut state);
+            if *slot == value {
+                return;
+            }
+            *slot = value;
             state.agent.updated_at_ms = now_ms();
         }
         self.version.send_modify(|v| *v += 1);

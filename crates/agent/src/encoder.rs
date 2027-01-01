@@ -12,6 +12,7 @@ use std::os::unix::fs::OpenOptionsExt;
 
 use anyhow::{Context, Result, bail};
 
+use crate::gaze::Marker;
 use crate::v4l2::{self, Format, Mapping, StreamParm, TYPE_CAPTURE_MPLANE, TYPE_OUTPUT_MPLANE, fourcc};
 
 const CID_B_FRAMES: u32 = 0x0099_09ca;
@@ -137,7 +138,15 @@ impl Encoder {
 
     /// `sink` gets each finished access unit (Annex B) and whether it's a keyframe.
     /// Timestamps must increase: rate control uses them (constant ones undershoot ~5×).
-    pub fn encode(&mut self, frame: &RgbFrame, timestamp_us: u64, sink: &mut impl FnMut(&[u8], bool)) -> Result<()> {
+    /// `marker` is drawn over the picture (the gaze highlight), into the encoder's own buffer:
+    /// the source frame is shared with other readers of the loopback device.
+    pub fn encode(
+        &mut self,
+        frame: &RgbFrame,
+        marker: Option<Marker>,
+        timestamp_us: u64,
+        sink: &mut impl FnMut(&[u8], bool),
+    ) -> Result<()> {
         let index = loop {
             if let Some(index) = self.free_outputs.pop() {
                 break index;
@@ -151,6 +160,13 @@ impl Encoder {
         match self.input {
             Input::Rgba => rgb_to_rgba(frame, dst, self.stride, self.height),
             Input::Nv12 => rgb_to_nv12(frame, dst, self.stride, self.height),
+        }
+        if let Some(marker) = marker {
+            let (width, height) = (frame.width, frame.height.min(self.height));
+            match self.input {
+                Input::Rgba => marker.draw_rgba(dst, self.stride, width, height),
+                Input::Nv12 => marker.draw_nv12(dst, self.stride, self.height, width, height),
+            }
         }
         v4l2::queue(self.fd(), TYPE_OUTPUT_MPLANE, index, self.sizeimage as u32, timestamp_us)?;
         // Hand this frame's output on now rather than with the next frame, which costs a whole frame

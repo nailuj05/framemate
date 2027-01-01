@@ -174,6 +174,10 @@ export function startPlayer({ url, video, canvas, onStatus, onMode }: PlayerOpti
 
   connect();
   return {
+    /** A text command for the agent (`gaze on`); dropped while the socket isn't open. */
+    send(command: string) {
+      if (ws?.readyState === WebSocket.OPEN) ws.send(command);
+    },
     close() {
       closed = true;
       clearTimeout(retry);

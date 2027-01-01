@@ -4,7 +4,8 @@
 //! - `GET /api/state`   full state as JSON
 //! - `GET /api/ws`      full state as JSON on connect and after every change (throttled)
 //! - `GET /api/stream/ws` headset view: JSON `{codec}`, fMP4 init segment, then one
-//!   moof+mdat per frame (see stream.rs, fmp4.rs)
+//!   moof+mdat per frame (see stream.rs, fmp4.rs). Text messages from the viewer: `keyframe`,
+//!   and `gaze on` / `gaze off` for the gaze highlight (gaze.rs; its state is in `/api/state`)
 //! - `GET /api/stream/audio/ws` Frame audio: JSON `{codec, sample_rate, channels}`, then
 //!   binary blocks of interleaved s16le PCM (see audio.rs); JSON `{error}` + close if
 //!   recording can't start
@@ -290,7 +291,7 @@ async fn stream_ws(
 
 /// Remuxes the shared H.264 stream into fMP4 for one viewer. Starts at a keyframe;
 /// if the viewer falls behind it skips ahead to the next keyframe. The viewer can ask for
-/// one with the text message `keyframe`.
+/// one with the text message `keyframe`, and switch the gaze highlight with `gaze on` / `gaze off`.
 async fn push_stream(mut socket: WebSocket, stream: Arc<LiveStream>) {
     use tokio::sync::broadcast::error::RecvError;
 
@@ -324,6 +325,10 @@ async fn push_stream(mut socket: WebSocket, stream: Arc<LiveStream>) {
                         last_request = Some(tokio::time::Instant::now());
                         stream.request_keyframe();
                     }
+                    continue;
+                }
+                Some(Ok(Message::Text(text))) if matches!(text.as_str(), "gaze on" | "gaze off") => {
+                    stream.gaze().set_enabled(text.as_str() == "gaze on");
                     continue;
                 }
                 Some(Ok(_)) => continue,

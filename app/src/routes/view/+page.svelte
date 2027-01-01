@@ -15,13 +15,29 @@
   let canvas: HTMLCanvasElement;
   let status = $state("Connecting…");
   let mode = $state<PlayerMode | null>(null);
-  let player: { close(): void } | undefined;
+  let player: ReturnType<typeof startPlayer> | undefined;
   // Audio is opt-in
   let audioOn = $state(false);
   let audioStatus = $state("");
   let audioContext: AudioContext | undefined;
   let audio: { close(): void } | undefined;
   const stats = $derived(agent.state?.stream);
+  // Opt-in on the Frame's side: the circle is drawn into the one picture every viewer gets.
+  const gaze = $derived(agent.state?.gaze);
+  const gazeText = $derived.by(() => {
+    if (!gaze?.enabled) return "Off";
+    switch (gaze.status) {
+      case "tracking":
+        return "On";
+      case "no_eyes":
+        return "On (no eyes found)";
+      case "unsupported":
+      case "error":
+        return gaze.detail ?? "Unavailable";
+      default:
+        return "Starting…";
+    }
+  });
   const fullscreen = $derived(!!page.state.fullscreen);
 
   // Fullscreen is shallow history entry
@@ -65,6 +81,10 @@
       context: audioContext!,
       onStatus: text => (audioStatus = text),
     });
+  }
+
+  function toggleGaze() {
+    player?.send(gaze?.enabled ? "gaze off" : "gaze on");
   }
 
   function toggleAudio() {
@@ -117,6 +137,11 @@
   <button class="control sound" onclick={toggleAudio} aria-label={audioOn ? "Mute" : "Play sound"} aria-pressed={audioOn}>
     <Icon name={audioOn ? "volume" : "volume-off"} size={22} />
   </button>
+  {#if gaze}
+    <button class="control gaze" onclick={toggleGaze} aria-label={gaze.enabled ? "Hide gaze highlight" : "Show gaze highlight"} aria-pressed={gaze.enabled}>
+      <Icon name={gaze.enabled ? "eye" : "eye-off"} size={22} />
+    </button>
+  {/if}
   {#if fullscreen}
     <button class="control exit" onclick={() => history.back()} aria-label="Exit fullscreen">
       <Icon name="back" size={22} />
@@ -137,9 +162,11 @@
   <Row label="Bitrate" value={stats ? `${(stats.kbit_per_sec / 1000).toFixed(1)} Mbit/s` : null} />
   <Row label="Viewers" value={stats?.viewers} />
   <Row label="Audio" value={audioOn ? audioStatus || "On" : "Off"} />
+  {#if gaze}<Row label="Gaze highlight" value={gazeText} />{/if}
   <Row label="Player" value={mode === "webcodecs" ? "WebCodecs (low latency)" : mode === "mse" ? "Media Source (buffered)" : null} />
 </Section>
 <p class="hint muted">Mirroring only runs while someone watches. A sleeping headset shows black frames.</p>
+{#if gaze?.enabled}<p class="hint muted">The gaze highlight shows every viewer where the wearer is looking.</p>{/if}
 </div>
 </div>
 
@@ -182,6 +209,10 @@
   }
   .sound {
     left: 8px;
+    bottom: 8px;
+  }
+  .gaze {
+    left: 60px;
     bottom: 8px;
   }
   .exit {

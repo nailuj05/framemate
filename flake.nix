@@ -39,6 +39,8 @@
               # ring (via rustls/rcgen) is C + asm; nix's cc-wrapper injects host glibc headers
               # and breaks --target builds, so the unwrapped clang compiles it.
               llvmPackages.clang-unwrapped
+              # Cross-compiles the gaze helper (scripts/gaze-helper.sh), the one glibc binary.
+              zig
               pkg-config
 
               deno

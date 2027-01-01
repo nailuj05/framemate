@@ -17,10 +17,14 @@ use serde::Serialize;
 use tokio::sync::broadcast;
 
 use crate::encoder::{self, Encoder, RgbFrame};
+use crate::gaze::{self, Gaze};
 use crate::hub::Hub;
 use crate::v4l2::{self, Mapping, TYPE_CAPTURE, fourcc};
 
 const STATS_INTERVAL: Duration = Duration::from_secs(2);
+/// How long the source may stay silent before it is opened afresh.
+const FRAME_TIMEOUT: Duration = Duration::from_secs(2);
+const STALLED_AFTER_TIMEOUTS: u32 = 2;
 /// Up to ~2 s of frames per viewer before it lags and resyncs at the next keyframe.
 const CHANNEL_CAPACITY: usize = 64;
 
@@ -55,6 +59,7 @@ pub struct StreamStats {
 pub struct LiveStream {
     hub: Arc<Hub>,
     config: StreamConfig,
+    gaze: Arc<Gaze>,
     running: Mutex<Option<Running>>,
 }
 
@@ -64,8 +69,13 @@ struct Running {
 }
 
 impl LiveStream {
-    pub fn new(hub: Arc<Hub>, config: StreamConfig) -> Arc<Self> {
-        Arc::new(Self { hub, config, running: Mutex::new(None) })
+    pub fn new(hub: Arc<Hub>, config: StreamConfig, gaze: Arc<Gaze>) -> Arc<Self> {
+        Arc::new(Self { hub, config, gaze, running: Mutex::new(None) })
+    }
+
+    /// The gaze highlight's switch; it applies to the one picture all viewers share.
+    pub fn gaze(&self) -> &Gaze {
+        &self.gaze
     }
 
     pub fn fps(&self) -> u32 {
@@ -130,8 +140,12 @@ impl LiveStream {
 
     fn run(&self, tx: &broadcast::Sender<Arc<Packet>>, want_keyframe: &AtomicBool) -> Result<()> {
         let source = LoopbackCapture::open(&self.config.source_device)?;
-        let (width, height) = (source.width, source.height);
-        let frame_len = source.stride as usize * (height as usize).saturating_sub(1) + width as usize * 3;
+        let (width, height, stride) = (source.width, source.height, source.stride);
+        tracing::info!("stream: source {width}x{height} RGB3, {} buffers", source.buffers.len());
+        let frame_len = stride as usize * (height as usize).saturating_sub(1) + width as usize * 3;
+        // `None` while it is being reopened.
+        let mut source = Some(source);
+        let mut timeouts = 0;
         let mut encoder = Encoder::open(&self.config.encoder_device, encoder::Config {
             width,
             height,
@@ -140,6 +154,9 @@ impl LiveStream {
             gop: self.config.fps * 2,
         })?;
 
+        // Declared after the source and encoder, so the gaze helper stops first.
+        let mut gaze = gaze::Session::new(self.gaze.clone());
+
         let interval = Duration::from_secs_f64(1.0 / self.config.fps as f64);
         let mut next_due = Instant::now();
         let mut encoded = 0u64;
@@ -147,14 +164,47 @@ impl LiveStream {
         let (mut source_frames, mut frames, mut bytes, mut busy) = (0u32, 0u32, 0usize, Duration::ZERO);
 
         while !self.abandoned(tx) {
-            // Times out while the headset sleeps (no frames); loop to re-check viewers.
-            let Some((index, len)) = source.next_frame(Duration::from_secs(2))? else {
+            let Some(capture) = &source else {
+                // Nothing to draw on, but the gaze helper is still looked after: with SteamVR
+                // restarting there are no frames either, and it has to be started again.
+                gaze.marker(width, height);
+                match LoopbackCapture::open(&self.config.source_device) {
+                    Ok(fresh) => {
+                        // The encoder is set up for this picture; viewers reconnect to a new one.
+                        ensure!(
+                            (fresh.width, fresh.height, fresh.stride) == (width, height, stride),
+                            "source changed to {}x{}",
+                            fresh.width,
+                            fresh.height
+                        );
+                        source = Some(fresh);
+                    }
+                    Err(e) => {
+                        tracing::debug!("stream: reopening the source: {e:#}");
+                        std::thread::sleep(FRAME_TIMEOUT);
+                    }
+                }
                 continue;
             };
+            // Times out while the headset sleeps (no frames); loop to re-check viewers.
+            let Some((index, len)) = capture.next_frame(FRAME_TIMEOUT)? else {
+                gaze.marker(width, height);
+                // When SteamVR restarts, so does the v4l2cam that feeds the device, and a
+                // capture started on its predecessor never gets another frame: open it afresh.
+                // A sleeping headset looks the same from here, so this repeats while it sleeps.
+                timeouts += 1;
+                if timeouts >= STALLED_AFTER_TIMEOUTS {
+                    tracing::debug!("stream: no frames, reopening the source");
+                    timeouts = 0;
+                    source = None;
+                }
+                continue;
+            };
+            timeouts = 0;
             source_frames += 1;
             if len < frame_len {
                 tracing::debug!("stream: short frame ({len} of {frame_len} bytes), skipped");
-                source.release(index)?;
+                capture.release(index)?;
                 continue;
             }
             let now = Instant::now();
@@ -164,15 +214,15 @@ impl LiveStream {
                     encoder.force_keyframe();
                 }
                 let frame = RgbFrame {
-                    data: &source.buffers[index as usize].as_slice()[..len],
+                    data: &capture.buffers[index as usize].as_slice()[..len],
                     width: width as usize,
                     height: height as usize,
-                    stride: source.stride as usize,
+                    stride: stride as usize,
                 };
                 // Nominal timestamps at the configured rate, matching S_PARM.
                 let timestamp_us = encoded * 1_000_000 / u64::from(self.config.fps);
                 encoded += 1;
-                encoder.encode(&frame, timestamp_us, &mut |data, keyframe| {
+                encoder.encode(&frame, gaze.marker(width, height), timestamp_us, &mut |data, keyframe| {
                     frames += 1;
                     bytes += data.len();
                     let packet = Packet { data: data.to_vec(), keyframe, width, height };
@@ -180,7 +230,7 @@ impl LiveStream {
                 })?;
                 busy += now.elapsed();
             }
-            source.release(index)?;
+            capture.release(index)?;
 
             if window.elapsed() >= STATS_INTERVAL {
                 let secs = window.elapsed().as_secs_f64();
@@ -238,7 +288,6 @@ impl LoopbackCapture {
             v4l2::queue(fd, TYPE_CAPTURE, index, 0, 0)?;
         }
         v4l2::stream(fd, TYPE_CAPTURE, true).context("STREAMON source")?;
-        tracing::info!("stream: source {}x{} RGB3, {} buffers", fmt.width, fmt.height, buffers.len());
         Ok(Self { buffers, file, width: fmt.width, height: fmt.height, stride: fmt.bytesperline })
     }
 

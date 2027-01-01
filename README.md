@@ -51,6 +51,10 @@ It is a opt-in feature and you can select which apps notifications you want in t
 - **Downloads** – the Frame's download queue with progress, speed and time left, plus recently
   finished updates. Downloads of your other PCs (Steam Remote Downloads) are left out.
 - **Mirroring** – see above.
+- **Gaze highlight** – a glowing circle in the mirrored picture shows where the wearer is looking,
+  from the Frame's eye tracking. It's opt-in: off by default, you turn it on with the eye button
+  on the mirror.
+  looks outside the mirrored area.
 - **Phone notifications in VR** – your phone's notifications show up in the headset as normal
   Steam toasts. It's opt-in: off by default, you turn it on with the bell in the app's top bar.
   Apps you don't want in there can be switched off in the settings. Turn it off again just as
@@ -60,7 +64,9 @@ It is a opt-in feature and you can select which apps notifications you want in t
 - **Encrypted** – the phone talks to the Frame over TLS, pinned to the Frame's own key from the
   pairing code. Implementation inspired by KDEConnect
   - **Lightweight** – the agent on the Frame is a single static binary (~6.5 MB, a few MB of
-  RAM) that idles at practically zero CPU.
+  RAM) that idles at practically zero CPU. The gaze highlight adds a small helper process
+  (about 14 MB of RAM, nearly all of it SteamVR's own client library) that only runs while the
+  highlight is on and someone is watching.
 
 ## Installation
 
@@ -154,7 +160,8 @@ If you encounter any issues please check out [TROUBLESHOOTING](TROUBLESHOOTING.m
 
 ## Building from source
 
-Requirements: Rust (`rust-toolchain.toml` pins the toolchain and target), Deno, Flatpak, and for
+Requirements: Rust (`rust-toolchain.toml` pins the toolchain and target), Zig (as the C cross
+compiler for the gaze helper), Deno, Flatpak, and for
 the app the Android SDK + NDK and JDK 21. On Nix, `nix develop` (or direnv) gives you the pinned Rust
 toolchain with the musl and Android targets, Deno and the rest; the Android SDK/NDK and JDK are not
 included.
@@ -232,8 +239,8 @@ FrameMate name, logo and application identifiers (forks must use their own).
 
 ## AI usage
 
-This project used AI for reversing the Steam API (for use in the agent), the frontend of the mobile app, the shell scripts and the Actions used for building the releases.
-AI was also used for exploring how the Video Stream for Mirroring could be accessed and encoded.
+This project used AI for reversing the Steam API (for use in the agent), the frontend of the mobile app, the shell scripts and the Actions used for building the releases. 
+AI was also used for exploring how the Video Stream for Mirroring and the Gaze could be accessed and encoded.
 
 ## Credits
 
