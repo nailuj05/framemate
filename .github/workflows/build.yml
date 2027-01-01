@@ -181,21 +181,15 @@ jobs:
       - name: Generate Xcode project
         run: deno task tauri ios init --ci
 
-      # xcodebuild directly instead of `tauri ios build`, which insists on a signing team. The
-      # frontend is embedded when the Rust side compiles, so it's built first.
+      # Has to go through the Tauri CLI: Xcode's "Build Rust Code" phase gets its options from the
+      # running `tauri ios build`. --no-sign archives without signing (no team needed) and zips
+      # the .app into an .ipa itself, skipping Xcode's export.
       - name: Build
         run: |
-          deno task build
-          proj=$(ls -d src-tauri/gen/apple/*.xcodeproj)
-          scheme="$(basename "$proj" .xcodeproj)_iOS"
-          xcodebuild -project "$proj" -scheme "$scheme" -configuration release \
-            -sdk iphoneos -destination 'generic/platform=iOS' \
-            -derivedDataPath "$RUNNER_TEMP/dd" \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
-          app=$(find "$RUNNER_TEMP/dd/Build/Products" -maxdepth 2 -name '*.app' | head -1)
-          mkdir -p "$RUNNER_TEMP/ipa/Payload"
-          cp -R "$app" "$RUNNER_TEMP/ipa/Payload/"
-          (cd "$RUNNER_TEMP/ipa" && zip -qry "$GITHUB_WORKSPACE/framemate-unsigned.ipa" Payload)
+          deno task tauri ios build --no-sign --ci
+          ipa=$(find src-tauri/gen/apple -name '*.ipa' | head -1)
+          [[ -n "$ipa" ]] || { echo "::error::no .ipa under src-tauri/gen/apple"; exit 1; }
+          cp "$ipa" "$GITHUB_WORKSPACE/framemate-unsigned.ipa"
 
       # Unzipped single file; the artifact is named after it.
       - uses: actions/upload-artifact@v7
