@@ -1,5 +1,6 @@
 # Runs on pushed `v*` tags: builds the agent Flatpak bundle, the desktop app Flatpak bundle and
 # the Android APK, uploads all three as artifacts and publishes them as a GitHub release.
+# Also builds an unsigned iOS app as an artifact, which isn't released.
 name: Build
 
 on:
@@ -147,6 +148,62 @@ jobs:
           archive: false
           if-no-files-found: error
 
+  # Unsigned, so it doesn't install as is (re-sign it, e.g. with a sideloading tool); this job
+  # checks that the iOS build works. Not part of the release. The Xcode project isn't committed
+  # yet, so `tauri ios init` generates it on every run.
+  ios:
+    name: iOS (unsigned)
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: app-ios
+          workspaces: app/src-tauri -> target
+
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Install dependencies
+        run: |
+          deno install --frozen
+          brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
+
+      - name: Generate Xcode project
+        run: deno task tauri ios init --ci
+
+      # xcodebuild directly instead of `tauri ios build`, which insists on a signing team. The
+      # frontend is embedded when the Rust side compiles, so it's built first.
+      - name: Build
+        run: |
+          deno task build
+          proj=$(ls -d src-tauri/gen/apple/*.xcodeproj)
+          scheme="$(basename "$proj" .xcodeproj)_iOS"
+          xcodebuild -project "$proj" -scheme "$scheme" -configuration release \
+            -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/dd" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+          app=$(find "$RUNNER_TEMP/dd/Build/Products" -maxdepth 2 -name '*.app' | head -1)
+          mkdir -p "$RUNNER_TEMP/ipa/Payload"
+          cp -R "$app" "$RUNNER_TEMP/ipa/Payload/"
+          (cd "$RUNNER_TEMP/ipa" && zip -qry "$GITHUB_WORKSPACE/framemate-unsigned.ipa" Payload)
+
+      # Unzipped single file; the artifact is named after it.
+      - uses: actions/upload-artifact@v7
+        with:
+          path: framemate-unsigned.ipa
+          archive: false
+          if-no-files-found: error
+
   release:
     name: GitHub release
     needs: [flatpak, flatpak-app, apk]
@@ -185,4 +242,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           find dist -type f
-          gh release create "$GITHUB_REF_NAME" $(find dist -type f) --generate-notes
+          # The unsigned iOS build (if it finished first) stays out of the release.
+          gh release create "$GITHUB_REF_NAME" $(find dist -type f ! -name '*.ipa') --generate-notes

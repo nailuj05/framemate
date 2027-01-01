@@ -1,3 +1,5 @@
+// Notification forwarding needs Android's NotificationListenerService; iOS has no equivalent.
+#[cfg(not(target_os = "ios"))]
 pub mod forward;
 pub mod pairing;
 pub mod proxy;

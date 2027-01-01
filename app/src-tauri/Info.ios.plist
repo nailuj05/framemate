@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Merged by the Tauri CLI into the generated Info.plist (src-tauri/gen/apple). -->
+<plist version="1.0">
+<dict>
+	<!-- The agent is on the LAN (frame.local or its IP); without this iOS silently blocks it. -->
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>FrameMate connects to your Steam Frame on your local network.</string>
+	<!-- Pairing: scanning the agent's QR code. -->
+	<key>NSCameraUsageDescription</key>
+	<string>FrameMate uses the camera to scan the pairing code shown by your Steam Frame.</string>
+	<!-- The WebView talks plain http/ws to the app's loopback proxy. -->
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
+</dict>
+</plist>
