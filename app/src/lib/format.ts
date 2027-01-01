@@ -32,6 +32,17 @@ export function appArt(appid: number, kind: "header" | "capsule" = "header"): st
   return `https://cdn.cloudflare.steamstatic.com/steam/apps/${appid}/${file}`;
 }
 
+/**
+ * True if SteamOS `version` is a newer release (major.minor) than the one the agent was tested
+ * with; patch releases don't count (agent: hub.rs, `is_untested`).
+ */
+export function isUntested(version: string | undefined, tested: string | undefined): boolean {
+  const release = (v?: string) => /^(\d+)\.(\d+)/.exec(v ?? "")?.slice(1).map(Number);
+  const [running, known] = [release(version), release(tested)];
+  if (!running || !known) return false;
+  return running[0] !== known[0] ? running[0] > known[0] : running[1] > known[1];
+}
+
 /** OpenVR EDeviceActivityLevel. */
 export function hmdActivity(level: number | undefined): string {
   return (

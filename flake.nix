@@ -45,6 +45,9 @@
 
               deno
               flatpak
+              # Desktop Flatpak (scripts/flatpak-app.sh); flatpak-builder runs appstreamcli compose.
+              flatpak-builder
+              appstream
               shellcheck
             ];
 

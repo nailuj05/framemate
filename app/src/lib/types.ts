@@ -1,7 +1,14 @@
 // Agent JSON (hub.rs, shim.js). Steam fields can be missing at any time, hence the optionals.
 
 export interface AgentState {
-  agent: { version: string; hostname: string; started_at_ms: number; updated_at_ms: number };
+  agent: {
+    version: string;
+    /** The newest SteamOS the agent was tested with; missing on older agents. */
+    tested_steamos?: string;
+    hostname: string;
+    started_at_ms: number;
+    updated_at_ms: number;
+  };
   steam: {
     connected: boolean;
     error: string | null;

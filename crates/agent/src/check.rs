@@ -9,6 +9,7 @@ use std::time::{Duration, Instant};
 use serde_json::Value;
 
 use crate::config::Config;
+use crate::hub::{TESTED_STEAMOS, is_untested};
 
 /// The service needs a moment after `RestartUnit` (`flatpak run` startup).
 const STARTUP_TIMEOUT: Duration = Duration::from_secs(15);
@@ -56,6 +57,20 @@ pub async fn run() -> anyhow::Result<()> {
     }
     if state["steam"]["connected"] == true {
         ok("connected to Steam");
+        let os_version = |state: &Value| state["steam"]["topics"]["system_info"]["os_version"].as_str().map(str::to_owned);
+        if os_version(&state).is_none() {
+            // Reported a moment after the connection.
+            tokio::time::sleep(Duration::from_secs(2)).await;
+            state = fetch_state(&authority, &state_path).await.unwrap_or(state);
+        }
+        match os_version(&state) {
+            Some(version) if is_untested(&version, TESTED_STEAMOS) => warn(&format!(
+                "SteamOS {version} is newer than this version was tested with ({TESTED_STEAMOS}): \
+                 if something doesn't work, update FrameMate or report it"
+            )),
+            Some(version) => ok(&format!("SteamOS {version}")),
+            None => {}
+        }
     } else {
         let error = state["steam"]["error"].as_str().unwrap_or("not connected yet");
         warn(&format!(

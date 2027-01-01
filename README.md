@@ -147,7 +147,8 @@ If you encounter any issues please check out [TROUBLESHOOTING](TROUBLESHOOTING.m
 ## Good to know
 
 - **Unofficial.** FrameMate relies on undocumented Steam internals. A Steam or SteamOS update can
-  break parts of it until the agent is updated. Tested on SteamOS 0.4.3 (beta branch).
+  break parts of it until the agent is updated. Tested up to SteamOS 0.5.12; on a newer
+  release the app's System tab and the agent's `check` say so.
 - **Encrypted, local network only.** The app connects on port 7381 over TLS, pinned to the key
   whose fingerprint came from the pairing code, so nobody else on the network can read the token
   or watch your Mirroring. Port 7380 serves the same API in plain HTTP but binds to `127.0.0.1`,

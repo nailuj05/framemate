@@ -2,7 +2,7 @@
   import { agent } from "$lib/agent.svelte";
   import Row from "$lib/components/Row.svelte";
   import Section from "$lib/components/Section.svelte";
-  import { bytes, hmdActivity, since } from "$lib/format";
+  import { bytes, hmdActivity, isUntested, since } from "$lib/format";
 
   const s = $derived(agent.state);
   const topics = $derived(s?.steam.topics);
@@ -11,6 +11,8 @@
   const info = $derived(topics?.system_info);
   const net = $derived(topics?.network);
   const perf = $derived(topics?.perf);
+  // The agent relies on Steam internals that a newer SteamOS can change.
+  const untested = $derived(isUntested(info?.os_version, s?.agent.tested_steamos));
   const yesNo = (v: boolean | null | undefined) => (v == null ? null : v ? "Yes" : "No");
 </script>
 
@@ -57,6 +59,13 @@
 
   <Section title="FrameMate agent">
     <Row label="Version" value={s.agent.version} />
+    {#if untested}
+      <Row label="SteamOS support">
+        <span class="warn">Not tested with SteamOS {info?.os_version} yet (up to {s.agent.tested_steamos}). If something doesn't work, check for an update.</span>
+      </Row>
+    {:else if s.agent.tested_steamos}
+      <Row label="SteamOS support" value={`Tested up to ${s.agent.tested_steamos}`} />
+    {/if}
     <Row label="Running for" value={since(s.agent.started_at_ms)} />
     <Row label="Steam connection" value={s.steam.connected ? "Connected" : (s.steam.error ?? "Not connected")} />
   </Section>
@@ -64,3 +73,9 @@
 {:else}
   <p class="empty">Not connected</p>
 {/if}
+
+<style>
+  .warn {
+    color: var(--yellow);
+  }
+</style>
