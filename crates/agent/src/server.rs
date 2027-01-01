@@ -5,7 +5,8 @@
 //! - `GET /api/ws`      full state as JSON on connect and after every change (throttled)
 //! - `GET /api/stream/ws` headset view: JSON `{codec}`, fMP4 init segment, then one
 //!   moof+mdat per frame (see stream.rs, fmp4.rs). Text messages from the viewer: `keyframe`,
-//!   and `gaze on` / `gaze off` for the gaze highlight (gaze.rs; its state is in `/api/state`)
+//!   `gaze on` / `gaze off` for the gaze highlight (gaze.rs) and `quality high` / `medium` /
+//!   `low` (stream.rs); both settings are in `/api/state`
 //! - `GET /api/stream/audio/ws` Frame audio: JSON `{codec, sample_rate, channels}`, then
 //!   binary blocks of interleaved s16le PCM (see audio.rs); JSON `{error}` + close if
 //!   recording can't start
@@ -37,7 +38,7 @@ use crate::config::Config;
 use crate::fmp4;
 use crate::hub::Hub;
 use crate::notify::{self, Notifier};
-use crate::stream::LiveStream;
+use crate::stream::{LiveStream, Quality};
 use crate::tls::Identity;
 
 /// Coalesces bursts (download progress fires every second) into one push.
@@ -291,7 +292,8 @@ async fn stream_ws(
 
 /// Remuxes the shared H.264 stream into fMP4 for one viewer. Starts at a keyframe;
 /// if the viewer falls behind it skips ahead to the next keyframe. The viewer can ask for
-/// one with the text message `keyframe`, and switch the gaze highlight with `gaze on` / `gaze off`.
+/// one with the text message `keyframe`, switch the gaze highlight with `gaze on` / `gaze off`
+/// and set the quality with `quality <name>`, which ends this stream: the viewer reconnects.
 async fn push_stream(mut socket: WebSocket, stream: Arc<LiveStream>) {
     use tokio::sync::broadcast::error::RecvError;
 
@@ -329,6 +331,12 @@ async fn push_stream(mut socket: WebSocket, stream: Arc<LiveStream>) {
                 }
                 Some(Ok(Message::Text(text))) if matches!(text.as_str(), "gaze on" | "gaze off") => {
                     stream.gaze().set_enabled(text.as_str() == "gaze on");
+                    continue;
+                }
+                Some(Ok(Message::Text(text))) if text.starts_with("quality ") => {
+                    if let Some(quality) = Quality::parse(&text["quality ".len()..]) {
+                        stream.set_quality(quality);
+                    }
                     continue;
                 }
                 Some(Ok(_)) => continue,

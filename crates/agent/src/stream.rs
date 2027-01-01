@@ -3,12 +3,16 @@
 //! SteamVR's v4l2cam only renders into `/dev/video99` (1920×1080 RGB3, ~90 fps) while the
 //! device is open, so capture runs only while someone watches: the first viewer starts the
 //! thread, it stops when the last one leaves.
+//!
+//! All viewers share the one encoded picture, so its quality (`Quality`) is a setting of the
+//! Frame rather than of a viewer. Changing it ends the running pipeline; viewers reconnect and
+//! the next one starts with the new setting.
 
 use std::fs::{File, OpenOptions};
 use std::os::fd::AsRawFd;
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -19,6 +23,7 @@ use tokio::sync::broadcast;
 use crate::encoder::{self, Encoder, RgbFrame};
 use crate::gaze::{self, Gaze};
 use crate::hub::Hub;
+use crate::scale;
 use crate::v4l2::{self, Mapping, TYPE_CAPTURE, fourcc};
 
 const STATS_INTERVAL: Duration = Duration::from_secs(2);
@@ -44,22 +49,108 @@ pub struct Packet {
     pub height: u32,
 }
 
+/// What the mirror costs the network. `High` is the source as it is at the configured bitrate
+/// (`FRAMEMATE_STREAM_BITRATE`); the others send two thirds of the size (1280×720 from
+/// 1920×1080) at half and at a quarter of that bitrate.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Quality {
+    #[default]
+    High,
+    Medium,
+    Low,
+}
+
+impl Quality {
+    const ALL: [Self; 3] = [Self::High, Self::Medium, Self::Low];
+
+    pub fn parse(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|q| q.name() == name)
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::High => "high",
+            Self::Medium => "medium",
+            Self::Low => "low",
+        }
+    }
+
+    /// The encoded size for a source of this size. A source that doesn't divide by three is
+    /// sent as it is.
+    fn size(self, width: u32, height: u32) -> (u32, u32) {
+        match self {
+            Self::High => None,
+            Self::Medium | Self::Low => scale::two_thirds_size(width, height),
+        }
+        .unwrap_or((width, height))
+    }
+
+    fn bitrate(self, configured: u32) -> u32 {
+        match self {
+            Self::High => configured,
+            Self::Medium => configured / 2,
+            Self::Low => configured / 4,
+        }
+        .max(1)
+    }
+}
+
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct StreamStats {
     pub viewers: usize,
+    /// The encoded picture, i.e. after `Quality`.
     pub width: u32,
     pub height: u32,
+    /// Both rates are 0 while the source is silent (SteamVR not running, headset asleep).
     pub source_fps: f64,
     pub fps: f64,
     pub kbit_per_sec: f64,
-    /// CPU time per frame for RGB -> RGBA + queueing.
+    /// CPU time per frame for scaling, RGB -> RGBA + queueing.
     pub encode_ms: f64,
+}
+
+/// One reporting window's counters.
+struct Window {
+    since: Instant,
+    source_frames: u32,
+    frames: u32,
+    bytes: usize,
+    busy: Duration,
+}
+
+impl Window {
+    fn new() -> Self {
+        Self { since: Instant::now(), source_frames: 0, frames: 0, bytes: 0, busy: Duration::ZERO }
+    }
+
+    /// The finished window's stats, once it is `STATS_INTERVAL` long; then a new one starts.
+    fn finish(&mut self, viewers: usize, width: u32, height: u32) -> Option<StreamStats> {
+        let secs = self.since.elapsed().as_secs_f64();
+        if secs < STATS_INTERVAL.as_secs_f64() {
+            return None;
+        }
+        let stats = StreamStats {
+            viewers,
+            width,
+            height,
+            source_fps: f64::from(self.source_frames) / secs,
+            fps: f64::from(self.frames) / secs,
+            kbit_per_sec: self.bytes as f64 * 8.0 / 1000.0 / secs,
+            encode_ms: self.busy.as_secs_f64() * 1000.0 / f64::from(self.frames.max(1)),
+        };
+        *self = Self::new();
+        Some(stats)
+    }
 }
 
 pub struct LiveStream {
     hub: Arc<Hub>,
     config: StreamConfig,
     gaze: Arc<Gaze>,
+    /// Index into `Quality::ALL`, kept across restarts in `$XDG_CONFIG_HOME/framemate/quality`.
+    quality: AtomicU8,
+    quality_path: Option<PathBuf>,
     running: Mutex<Option<Running>>,
 }
 
@@ -70,7 +161,32 @@ struct Running {
 
 impl LiveStream {
     pub fn new(hub: Arc<Hub>, config: StreamConfig, gaze: Arc<Gaze>) -> Arc<Self> {
-        Arc::new(Self { hub, config, gaze, running: Mutex::new(None) })
+        let quality_path = crate::config::config_dir().ok().map(|dir| dir.join("quality"));
+        let quality = quality_path
+            .as_ref()
+            .and_then(|p| std::fs::read_to_string(p).ok())
+            .and_then(|s| Quality::parse(s.trim()))
+            .unwrap_or_default();
+        hub.update(|s| s.stream_quality = quality);
+        Arc::new(Self { hub, config, gaze, quality: AtomicU8::new(quality as u8), quality_path, running: Mutex::new(None) })
+    }
+
+    pub fn quality(&self) -> Quality {
+        Quality::ALL[usize::from(self.quality.load(Ordering::Relaxed))]
+    }
+
+    /// Takes effect at once: a running pipeline ends, and its viewers reconnect to a new one.
+    pub fn set_quality(&self, quality: Quality) {
+        if self.quality.swap(quality as u8, Ordering::Relaxed) == quality as u8 {
+            return;
+        }
+        tracing::info!("stream: quality {}", quality.name());
+        if let Some(path) = &self.quality_path
+            && let Err(e) = crate::config::write_private(path, format!("{}\n", quality.name()).as_bytes())
+        {
+            tracing::warn!("stream: remembering the quality: {e:#}");
+        }
+        self.hub.update(|s| s.stream_quality = quality);
     }
 
     /// The gaze highlight's switch; it applies to the one picture all viewers share.
@@ -146,11 +262,16 @@ impl LiveStream {
         // `None` while it is being reopened.
         let mut source = Some(source);
         let mut timeouts = 0;
+
+        let quality = self.quality();
+        let (out_width, out_height) = quality.size(width, height);
+        // The downscaled frame, when the quality asks for one.
+        let mut scaled = ((out_width, out_height) != (width, height)).then(|| vec![0u8; (out_width * out_height * 3) as usize]);
         let mut encoder = Encoder::open(&self.config.encoder_device, encoder::Config {
-            width,
-            height,
+            width: out_width,
+            height: out_height,
             fps: self.config.fps,
-            bitrate: self.config.bitrate,
+            bitrate: quality.bitrate(self.config.bitrate),
             gop: self.config.fps * 2,
         })?;
 
@@ -160,10 +281,17 @@ impl LiveStream {
         let interval = Duration::from_secs_f64(1.0 / self.config.fps as f64);
         let mut next_due = Instant::now();
         let mut encoded = 0u64;
-        let mut window = Instant::now();
-        let (mut source_frames, mut frames, mut bytes, mut busy) = (0u32, 0u32, 0usize, Duration::ZERO);
+        let mut window = Window::new();
 
         while !self.abandoned(tx) {
+            if self.quality() != quality {
+                tracing::info!("stream: restarting for the new quality");
+                return Ok(());
+            }
+            // Here rather than after a frame, so the numbers also drop to zero when none come.
+            if let Some(stats) = window.finish(tx.receiver_count(), out_width, out_height) {
+                self.hub.update(|s| s.stream = Some(stats));
+            }
             let Some(capture) = &source else {
                 // Nothing to draw on, but the gaze helper is still looked after: with SteamVR
                 // restarting there are no frames either, and it has to be started again.
@@ -201,7 +329,7 @@ impl LiveStream {
                 continue;
             };
             timeouts = 0;
-            source_frames += 1;
+            window.source_frames += 1;
             if len < frame_len {
                 tracing::debug!("stream: short frame ({len} of {frame_len} bytes), skipped");
                 capture.release(index)?;
@@ -213,40 +341,33 @@ impl LiveStream {
                 if want_keyframe.swap(false, Ordering::Relaxed) {
                     encoder.force_keyframe();
                 }
-                let frame = RgbFrame {
-                    data: &capture.buffers[index as usize].as_slice()[..len],
-                    width: width as usize,
-                    height: height as usize,
-                    stride: stride as usize,
+                let data = &capture.buffers[index as usize].as_slice()[..len];
+                let frame = match &mut scaled {
+                    Some(scaled) => {
+                        scale::two_thirds(data, stride as usize, width as usize, height as usize, scaled);
+                        RgbFrame {
+                            data: scaled,
+                            width: out_width as usize,
+                            height: out_height as usize,
+                            stride: out_width as usize * 3,
+                        }
+                    }
+                    None => RgbFrame { data, width: width as usize, height: height as usize, stride: stride as usize },
                 };
+                // The gaze is mapped onto the source picture, then follows it to the encoded size.
+                let marker = gaze.marker(width, height).map(|m| m.scaled(out_width as f32 / width as f32));
                 // Nominal timestamps at the configured rate, matching S_PARM.
                 let timestamp_us = encoded * 1_000_000 / u64::from(self.config.fps);
                 encoded += 1;
-                encoder.encode(&frame, gaze.marker(width, height), timestamp_us, &mut |data, keyframe| {
-                    frames += 1;
-                    bytes += data.len();
-                    let packet = Packet { data: data.to_vec(), keyframe, width, height };
+                encoder.encode(&frame, marker, timestamp_us, &mut |data, keyframe| {
+                    window.frames += 1;
+                    window.bytes += data.len();
+                    let packet = Packet { data: data.to_vec(), keyframe, width: out_width, height: out_height };
                     let _ = tx.send(Arc::new(packet)); // no receivers is fine
                 })?;
-                busy += now.elapsed();
+                window.busy += now.elapsed();
             }
             capture.release(index)?;
-
-            if window.elapsed() >= STATS_INTERVAL {
-                let secs = window.elapsed().as_secs_f64();
-                let stats = StreamStats {
-                    viewers: tx.receiver_count(),
-                    width,
-                    height,
-                    source_fps: source_frames as f64 / secs,
-                    fps: frames as f64 / secs,
-                    kbit_per_sec: bytes as f64 * 8.0 / 1000.0 / secs,
-                    encode_ms: busy.as_secs_f64() * 1000.0 / frames.max(1) as f64,
-                };
-                self.hub.update(|s| s.stream = Some(stats));
-                (source_frames, frames, bytes, busy) = (0, 0, 0, Duration::ZERO);
-                window = Instant::now();
-            }
         }
         Ok(())
     }
@@ -308,5 +429,45 @@ impl LoopbackCapture {
 impl Drop for LoopbackCapture {
     fn drop(&mut self) {
         let _ = v4l2::stream(self.file.as_raw_fd(), TYPE_CAPTURE, false);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn quality_names_round_trip() {
+        for quality in Quality::ALL {
+            assert_eq!(Quality::parse(quality.name()), Some(quality));
+            assert_eq!(serde_json::to_string(&quality).unwrap(), format!("\"{}\"", quality.name()));
+            assert_eq!(Quality::ALL[quality as usize], quality);
+        }
+        assert_eq!(Quality::parse("ultra"), None);
+        assert_eq!(Quality::parse(""), None);
+    }
+
+    #[test]
+    fn lower_qualities_shrink_the_picture_and_the_bitrate() {
+        assert_eq!(Quality::High.size(1920, 1080), (1920, 1080));
+        assert_eq!(Quality::Medium.size(1920, 1080), (1280, 720));
+        assert_eq!(Quality::Low.size(1920, 1080), (1280, 720));
+        // A source that doesn't divide by three stays as it is.
+        assert_eq!(Quality::Low.size(1280, 800), (1280, 800));
+        assert_eq!(
+            Quality::ALL.map(|q| q.bitrate(6_000_000)),
+            [6_000_000, 3_000_000, 1_500_000]
+        );
+        assert_eq!(Quality::Low.bitrate(2), 1);
+    }
+
+    #[test]
+    fn a_silent_window_reports_zero_rates() {
+        let mut window = Window::new();
+        assert!(window.finish(1, 1280, 720).is_none(), "not due yet");
+        window.since -= STATS_INTERVAL;
+        let stats = window.finish(1, 1280, 720).expect("due");
+        assert_eq!((stats.source_fps, stats.fps, stats.kbit_per_sec, stats.encode_ms), (0.0, 0.0, 0.0, 0.0));
+        assert_eq!((stats.viewers, stats.width, stats.height), (1, 1280, 720));
     }
 }

@@ -425,6 +425,11 @@ impl Marker {
         Self { x, y, radius: frame_height as f32 * 0.045 }
     }
 
+    /// The same circle on a picture scaled by `factor`.
+    pub fn scaled(self, factor: f32) -> Self {
+        Self { x: self.x * factor, y: self.y * factor, radius: self.radius * factor }
+    }
+
     /// Opacity at a pixel centre: nothing inside the radius, the outline at it, then the glow
     /// easing out to nothing.
     fn alpha(&self, x: usize, y: usize) -> f32 {

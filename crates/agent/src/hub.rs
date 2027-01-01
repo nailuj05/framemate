@@ -11,7 +11,7 @@ use tokio::sync::watch;
 
 use crate::gaze::GazeState;
 use crate::power::PowerState;
-use crate::stream::StreamStats;
+use crate::stream::{Quality, StreamStats};
 
 #[derive(Debug, Default, Serialize)]
 pub struct State {
@@ -21,6 +21,8 @@ pub struct State {
     pub steamos: SteamOsState,
     /// Present while the headset-view stream runs (i.e. someone is watching).
     pub stream: Option<StreamStats>,
+    /// The mirror's quality setting (see stream.rs).
+    pub stream_quality: Quality,
     /// The mirror's gaze highlight (see gaze.rs).
     pub gaze: GazeState,
 }

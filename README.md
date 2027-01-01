@@ -50,7 +50,10 @@ It is a opt-in feature and you can select which apps notifications you want in t
 - **Now playing** – the running game with its Steam artwork.
 - **Downloads** – the Frame's download queue with progress, speed and time left, plus recently
   finished updates. Downloads of your other PCs (Steam Remote Downloads) are left out.
-- **Mirroring** – see above.
+- **Mirroring** – see above. Three quality levels: High sends the headset's 1080p, Medium and
+  Low send 720p with half and a quarter of the data, for when the picture stutters on weak Wi-Fi.
+  The setting applies to everyone watching. When there is no picture, the mirror says why
+  (headset asleep, Steam not running, connection too slow).
 - **Gaze highlight** – a glowing circle in the mirrored picture shows where the wearer is looking,
   from the Frame's eye tracking. It's opt-in: off by default, you turn it on with the eye button
   on the mirror.

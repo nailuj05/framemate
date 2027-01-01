@@ -11,6 +11,7 @@ mod hub;
 mod notify;
 mod pair;
 mod power;
+mod scale;
 mod server;
 mod service;
 mod steamos;

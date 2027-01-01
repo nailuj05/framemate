@@ -12,6 +12,8 @@ export interface AgentState {
   power: { battery: KernelBattery | null; external_power: boolean | null } | null;
   steamos: { available: boolean; error: string | null; properties: Record<string, unknown> };
   stream: StreamStats | null;
+  /** Missing on agents older than the quality setting. */
+  stream_quality?: StreamQuality;
   /** Missing on agents older than the gaze highlight. */
   gaze?: GazeState;
 }
@@ -118,10 +120,18 @@ export interface KernelBattery {
   cycle_count: number | null;
 }
 
+/**
+ * What the mirror sends to every viewer (agent: stream.rs). `high` is the headset's 1080p at the
+ * full bitrate, `medium` and `low` are 720p at half and at a quarter of it.
+ */
+export type StreamQuality = "high" | "medium" | "low";
+
 export interface StreamStats {
   viewers: number;
+  /** The encoded picture, so after the quality setting. */
   width: number;
   height: number;
+  /** Both rates are 0 while the headset delivers no picture. */
   source_fps: number;
   fps: number;
   kbit_per_sec: number;
