@@ -8,7 +8,7 @@
 <h1 align="center">FrameMate</h1>
 
 <p align="center">
-  A companion app for the <b>Steam Frame</b>: mirror the headset to your phone, receive phone notifications in VR, keep an eye on battery, controllers, downloads and what's playing. <a href="https://youtu.be/Tva1_8JajW4">Demo Video</a>
+  A companion app for the <b>Steam Frame</b>: mirror the headset to your Android device, receive phone notifications in VR, keep an eye on battery, controllers, downloads and what's playing. <a href="https://youtu.be/Tva1_8JajW4">Demo Video</a>
 </p>
 
 ## At a glance
@@ -61,10 +61,11 @@ It is a opt-in feature and you can select which apps notifications you want in t
   pairing code. Implementation inspired by KDEConnect
   - **Lightweight** – the agent on the Frame is a single static binary (~6.5 MB, a few MB of
   RAM) that idles at practically zero CPU.
+- **AndroidTV Support**
 
 ## Installation
 
-You need a Steam Frame and an Android phone (or a Linux desktop) on the same network.
+You need a Steam Frame and an Android device (or a Linux desktop) on the same network.
 
 ### 1. Agent on the Steam Frame
 
@@ -112,9 +113,9 @@ To **remove** it:
 curl -LsSf https://raw.githubusercontent.com/nailuj05/framemate/main/scripts/install.sh | sh -s -- uninstall
 ```
 
-### 2. App on your phone
+### 2. App on your Android
 
-1. Download `framemate.apk` from the [latest release](../../releases/latest) on your phone.
+1. Download `framemate.apk` from the [latest release](../../releases/latest) on your device.
 2. Open it and allow your browser/file manager to install apps when Android asks.
 3. In the app's **Settings** tab, tap **Scan pairing code** and point the camera at the QR code
    from step 1. The code contains all information the app needs to find your frame, authenticate with it and verify its certificate.
