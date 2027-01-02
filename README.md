@@ -40,6 +40,7 @@ Encoding is done using hardware acceleration to minimize load.
 Notifications you get on your phone can be mirrored in VR. They will show up in the headset as Steam notifications.
 This way you will never miss a bunch of calls and texts while you are immersed in VR. 
 It is a opt-in feature and you can select which apps notifications you want in there.
+Android only: iOS doesn't let apps read other apps' notifications.
 
 ## Features
 
@@ -58,7 +59,7 @@ It is a opt-in feature and you can select which apps notifications you want in t
   from the Frame's eye tracking. It's opt-in: off by default, you turn it on with the eye button
   on the mirror.
   looks outside the mirrored area.
-- **Phone notifications in VR** – your phone's notifications show up in the headset as normal
+- **Phone notifications in VR** (Android) – your phone's notifications show up in the headset as normal
   Steam toasts. It's opt-in: off by default, you turn it on with the bell in the app's top bar.
   Apps you don't want in there can be switched off in the settings. Turn it off again just as
   quickly, e.g. when someone else is wearing the headset. Nothing gets stored, it only goes from your phone to your Frame.
@@ -73,7 +74,7 @@ It is a opt-in feature and you can select which apps notifications you want in t
 
 ## Installation
 
-You need a Steam Frame and an Android phone (or a Linux desktop) on the same network.
+You need a Steam Frame and an Android phone, an iPhone (experimental) or a Linux desktop on the same network.
 
 ### 1. Agent on the Steam Frame
 
@@ -127,6 +128,29 @@ curl -LsSf https://raw.githubusercontent.com/nailuj05/framemate/main/scripts/ins
 2. Open it and allow your browser/file manager to install apps when Android asks.
 3. In the app's **Settings** tab, tap **Scan pairing code** and point the camera at the QR code
    from step 1. The code contains all information the app needs to find your frame, authenticate with it and verify its certificate.
+
+#### Or on your iPhone (experimental)
+
+There is no App Store version: the release has an unsigned `framemate-unsigned.ipa` that you sign
+with your own (free) Apple ID while installing it, through [SideStore](https://sidestore.io) or
+[AltStore](https://altstore.io). The iOS build hasn't been tested much yet, so please report what
+works and what doesn't. Phone notifications in VR aren't available on iOS.
+
+1. Set up SideStore (or AltStore) on your iPhone, following its own guide.
+2. In SideStore, add this source:
+   ```
+   https://github.com/nailuj05/framemate/releases/latest/download/sidestore.json
+   ```
+   and install FrameMate from it. It shows new releases there as updates. (Or download
+   `framemate-unsigned.ipa` from the [latest release](../../releases/latest) and open it in
+   SideStore.)
+3. Turn on **Developer Mode** when iOS asks for it (Settings → Privacy & Security).
+4. Open FrameMate, allow access to the local network, then pair like on Android: **Settings** →
+   **Scan pairing code**.
+
+With a free Apple ID the signature lasts 7 days: SideStore/AltStore refresh it in the background
+(AltStore needs AltServer running on your computer for that). If it lapses, the app won't open
+until it's refreshed; its pairing stays. Free Apple IDs allow up to 3 sideloaded apps at once.
 
 ### 3. App on your Linux desktop (optional)
 
@@ -185,6 +209,12 @@ deno task tauri android build --apk --target aarch64
 deno task tauri dev                   # desktop window for UI work
 cd ..
 
+# iOS app (macOS + Xcode only; CI does this on a macOS runner)
+cd app
+deno task tauri ios init
+deno task tauri ios build --no-sign   # unsigned .ipa, as released
+cd ..
+
 # Desktop app: Flatpak bundle on the GNOME runtime (needs flatpak-builder, org.gnome.Sdk//51 and
 # org.freedesktop.Sdk.Extension.rust-stable//26.08 from Flathub)
 scripts/flatpak-app.sh              # → target/flatpak/framemate-app.flatpak
@@ -211,8 +241,10 @@ Authenticate with `?token=<token>` or `Authorization: Bearer <token>`.
 
 ## iOS Support
 
-In theory this app should be able to be build for iOS aswell, I do not have the devices or infrastructure to build and test an iOS version. 
-If you do and you want to contribute, please let me know!
+An unsigned iOS build is released with every version, built on a macOS CI runner (see
+[installation](#or-on-your-iphone-experimental)). I don't have an iPhone to test it on, so it's
+experimental: if you try it, please report what works, especially pairing and mirroring.
+Notifications in VR are Android only, iOS doesn't allow reading other apps' notifications.
 
 
 ## Contributing
@@ -239,7 +271,7 @@ FrameMate name, logo and application identifiers (forks must use their own).
 - [ ] PWA for the mobile client (light version)
 - [ ] Control Downloads (pause, resume, reorder)
 - [ ] View and Transfer Screenshots
-- [ ] iOS Support
+- [ ] iOS Support (experimental build available, needs testing)
 
 ## AI usage
 

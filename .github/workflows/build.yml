@@ -1,6 +1,7 @@
 # Runs on pushed `v*` tags: builds the agent Flatpak bundle, the desktop app Flatpak bundle and
 # the Android APK, uploads all three as artifacts and publishes them as a GitHub release.
-# Also builds an unsigned iOS app as an artifact, which isn't released.
+# Also builds the unsigned iOS app, released with a SideStore/AltStore source (sidestore.json)
+# that lists it; users sign it with their own Apple ID when they install it.
 name: Build
 
 on:
@@ -148,9 +149,8 @@ jobs:
           archive: false
           if-no-files-found: error
 
-  # Unsigned, so it doesn't install as is (re-sign it, e.g. with a sideloading tool); this job
-  # checks that the iOS build works. Not part of the release. The Xcode project isn't committed
-  # yet, so `tauri ios init` generates it on every run.
+  # Unsigned: SideStore/AltStore sign it with the user's own Apple ID on install. The Xcode
+  # project isn't committed yet, so `tauri ios init` generates it on every run.
   ios:
     name: iOS (unsigned)
     runs-on: macos-latest
@@ -200,7 +200,7 @@ jobs:
 
   release:
     name: GitHub release
-    needs: [flatpak, flatpak-app, apk]
+    needs: [flatpak, flatpak-app, apk, ios]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-24.04
     permissions:
@@ -235,6 +235,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # SideStore/AltStore source for the .ipa; checks the .ipa's version against the tag.
+          python3 -I scripts/sidestore-source.py "$GITHUB_REF_NAME" dist/framemate-unsigned.ipa dist/sidestore.json
           find dist -type f
-          # The unsigned iOS build (if it finished first) stays out of the release.
-          gh release create "$GITHUB_REF_NAME" $(find dist -type f ! -name '*.ipa') --generate-notes
+          gh release create "$GITHUB_REF_NAME" $(find dist -type f) --generate-notes
