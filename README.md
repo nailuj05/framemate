@@ -40,7 +40,7 @@ Encoding is done using hardware acceleration to minimize load.
 Notifications you get on your phone can be mirrored in VR. They will show up in the headset as Steam notifications.
 This way you will never miss a bunch of calls and texts while you are immersed in VR. 
 It is a opt-in feature and you can select which apps notifications you want in there.
-Android only: iOS doesn't let apps read other apps' notifications.
+**Android only.**
 
 ## Features
 
