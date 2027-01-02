@@ -22,7 +22,7 @@
 ## Mirroring and eye tracking
 
 <p align="center">
-  <img src="docs/screenshots/mirroring.png" alt="Mirroring in fullscreen landscape on a phone" width="760">
+  <img src="docs/screenshots/mirroring.png" alt="Mirroring in fullscreen landscape on a phone, with the eye tracking circle on the block the player is looking at" width="760">
 </p>
 
 You can watch what's going on in the headset from your phone or desktop, to show friends what
