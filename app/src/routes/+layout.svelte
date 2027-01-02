@@ -52,9 +52,6 @@
     // the safe point to read it either way.
     initDevice()
 
-
-    console.log("IS TV", device.isTv);
-
     notifications.refresh();
     // Pairing lives on the Rust side now, so the connection details arrive asynchronously.
     agent.start().then(() => {
@@ -79,16 +76,17 @@
   function entryBridge(e: KeyboardEvent) {
     if (!device.isTv) return;
     if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+
     const active = document.activeElement;
     if (!(active instanceof HTMLElement)) return;
 
-    const leavingBar =
-      active.closest(".topbar") && e.key === "ArrowDown";
-    const leavingTabs =
-      active.closest(".tabs") && e.key === "ArrowUp";
+    const leavingBar = active.closest(".topbar") && e.key === "ArrowDown";
+    const leavingTabs = active.closest(".tabs") && e.key === "ArrowUp";
     if (!leavingBar && !leavingTabs) return;
 
     const main = document.querySelector<HTMLElement>("main");
+    if (!main) return;
+
     const selector =
       "button:not([disabled]), input:not([disabled]), a[href], [tabindex]:not([tabindex='-1'])";
     const visible = (el: Element) => {
@@ -96,12 +94,11 @@
       return r.width > 0 && r.height > 0;
     };
 
-    // Entering from below targets the LAST control in the page, from above the FIRST.
     const items = [...main.querySelectorAll<HTMLElement>(selector)];
     const target = (e.key === "ArrowDown" ? items : items.reverse()).find(visible);
     if (target) {
       e.preventDefault();
-      target.focus(); // auto-scrolls into view — proven to work on this device
+      target.focus();
     }
   }
 

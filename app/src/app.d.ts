@@ -23,6 +23,7 @@ declare global {
       setNotificationAppEnabled?(pkg: string, enabled: boolean): void;
       /** Returns at once; the outcome shows up in notificationSettings().last. */
       sendTestNotification?(): void;
+      isTelevision?:(): boolean
     };
   }
 }

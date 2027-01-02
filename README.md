@@ -115,7 +115,7 @@ curl -LsSf https://raw.githubusercontent.com/nailuj05/framemate/main/scripts/ins
 
 ### 2. App on your Android
 
-1. Download `framemate.apk` from the [latest release](../../releases/latest) on your device.
+1. Download `framemate-arm64.apk` or `framemate-armv7.apk` from the [latest release](../../releases/latest) on your device.
 2. Open it and allow your browser/file manager to install apps when Android asks.
 3. In the app's **Settings** tab, tap **Scan pairing code** and point the camera at the QR code
    from step 1. The code contains all information the app needs to find your frame, authenticate with it and verify its certificate.

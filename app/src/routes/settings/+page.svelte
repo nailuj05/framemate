@@ -12,7 +12,6 @@
   let code = $state("");
   let failure = $state<string | null>(null);
   let cameraBlocked = $state(false);
-  let isTv = $state(false);
 
   // The QR scanner plugin only exists on phones; desktop pairs by pasting the code.
   const canScan = isMobile;
@@ -72,11 +71,6 @@
     }
   }
 
-  onMount(() => {
-      // Bridge is injected by MainActivity before the page runs, but onMount is
-      // the safe point to read it either way.
-      isTv = !!window.FrameMateAndroid?.isTelevision?.();
-  });
 </script>
 
 <div class="page narrow">
@@ -201,7 +195,7 @@
       <p class="hint">
         {#if updates.appOutdated}
           {#if isMobile}
-            Download the new <code>framemate.apk</code> from the release page.
+            Download the new <code>framemate-armv7.apk</code> or <code>framemate-arm64.apk</code> from the release page.
           {:else}
             Download the new <code>framemate-app.flatpak</code> from the release page and install it with
             <code>flatpak install --user framemate-app.flatpak</code>.

@@ -21,8 +21,19 @@ private const val LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK"
 private const val ANDROID_17 = 37
 
 class MainActivity : TauriActivity() {
+
+  private val isTv: Boolean by lazy {
+    packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) ||
+      packageManager.hasSystemFeature(PackageManager.FEATURE_TELEVISION)
+  }
+  
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
+
+    requestedOrientation =
+      if (isTv) ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+      else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+    
     super.onCreate(savedInstanceState)
     // The WebView's reconnect loop picks the connection up once it's granted.
     if (!localNetworkAllowed()) requestPermissions(arrayOf(LOCAL_NETWORK), 1)
@@ -44,9 +55,12 @@ class MainActivity : TauriActivity() {
 
       val tv = isTelevision()
 
-      requestedOrientation =
-        if (enabled || tv) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-        else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+      requestedOrientation = when {
+        isTv -> ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        enabled -> ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        else -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+      }
+      
       val bars = WindowCompat.getInsetsController(window, window.decorView)
       if (enabled || tv) {
         bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE

@@ -4,5 +4,7 @@ export const device = $state({
 });
 
 export function initDevice() {
-  device.isTv = !!window.FrameMateAndroid?.isTelevision?.();
+  const isTv = !!window.FrameMateAndroid?.isTelevision?.();
+  device.isTv = isTv;
+  document.body.classList.toggle("tv", isTv);
 }
