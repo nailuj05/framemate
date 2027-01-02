@@ -10,18 +10,57 @@
   import Section from "$lib/components/Section.svelte";
   import { startPlayer, type PlayerMode } from "$lib/player";
   import { startAudio } from "$lib/audio";
+  import type { StreamQuality } from "$lib/types";
+
+  const QUALITIES: { id: StreamQuality; label: string }[] = [
+    { id: "high", label: "High" },
+    { id: "medium", label: "Medium" },
+    { id: "low", label: "Low" },
+  ];
+  /** OpenVR's EDeviceActivityLevel for a headset that went to sleep. */
+  const STANDBY = 3;
 
   let video: HTMLVideoElement;
   let canvas: HTMLCanvasElement;
   let status = $state("Connecting…");
+  // Connected, but the agent has sent nothing for a few seconds.
+  let stalled = $state(false);
   let mode = $state<PlayerMode | null>(null);
-  let player: { close(): void } | undefined;
+  let player: ReturnType<typeof startPlayer> | undefined;
   // Audio is opt-in
   let audioOn = $state(false);
   let audioStatus = $state("");
   let audioContext: AudioContext | undefined;
   let audio: { close(): void } | undefined;
   const stats = $derived(agent.state?.stream);
+  // A setting of the Frame, like the gaze highlight: every viewer gets the same picture.
+  const quality = $derived(agent.state?.stream_quality);
+  const asleep = $derived(agent.state?.steam.topics.vr_state?.hmd_activity === STANDBY);
+  // Why there is no (moving) picture; "" while there is one.
+  const notice = $derived.by(() => {
+    if (!stalled) return status;
+    // The Frame is encoding frames, they just don't arrive.
+    if (stats && stats.fps > 0) return "The picture isn't getting through. Waiting…";
+    if (agent.state && !agent.state.steam.connected) return "Steam isn't running on the Frame. Waiting…";
+    if (asleep) return "The headset is asleep.";
+    return "No picture from SteamVR. Waiting…";
+  });
+  // Opt-in on the Frame's side: the circle is drawn into the one picture every viewer gets.
+  const gaze = $derived(agent.state?.gaze);
+  const gazeText = $derived.by(() => {
+    if (!gaze?.enabled) return "Off";
+    switch (gaze.status) {
+      case "tracking":
+        return "On";
+      case "no_eyes":
+        return "On (no eyes found)";
+      case "unsupported":
+      case "error":
+        return gaze.detail ?? "Unavailable";
+      default:
+        return "Starting…";
+    }
+  });
   const fullscreen = $derived(!!page.state.fullscreen);
 
   // Fullscreen is shallow history entry
@@ -48,12 +87,14 @@
 
   function play() {
     player?.close();
+    stalled = false;
     player = startPlayer({
       url: agent.socketUrl("/api/stream/ws"),
       video,
       canvas,
       onStatus: text => (status = text),
       onMode: m => (mode = m),
+      onStalled: value => (stalled = value),
     });
   }
 
@@ -65,6 +106,15 @@
       context: audioContext!,
       onStatus: text => (audioStatus = text),
     });
+  }
+
+  function setQuality(id: StreamQuality) {
+    // The agent restarts the stream for it; the player reconnects by itself.
+    if (id !== quality) player?.send(`quality ${id}`);
+  }
+
+  function toggleGaze() {
+    player?.send(gaze?.enabled ? "gaze off" : "gaze on");
   }
 
   function toggleAudio() {
@@ -86,6 +136,7 @@
   function onVisibilityChange() {
     player?.close();
     player = undefined;
+    stalled = false; // a closed player reports nothing more
     audio?.close();
     audio = undefined;
     if (document.visibilityState === "visible") {
@@ -113,10 +164,20 @@
 <div class="player" class:fullscreen>
   <video bind:this={video} autoplay muted playsinline hidden></video>
   <canvas bind:this={canvas} hidden></canvas>
-  {#if status}<div class="overlay">{status}</div>{/if}
+  {#if notice}
+    <div class="overlay" class:stalled role="status">{notice}</div>
+  {:else if asleep}
+    <!-- A sleeping headset still sends the odd, black frame. -->
+    <div class="badge" role="status">Headset asleep</div>
+  {/if}
   <button class="control sound" onclick={toggleAudio} aria-label={audioOn ? "Mute" : "Play sound"} aria-pressed={audioOn}>
     <Icon name={audioOn ? "volume" : "volume-off"} size={22} />
   </button>
+  {#if gaze}
+    <button class="control gaze" onclick={toggleGaze} aria-label={gaze.enabled ? "Hide gaze highlight" : "Show gaze highlight"} aria-pressed={gaze.enabled}>
+      <Icon name={gaze.enabled ? "eye" : "eye-off"} size={22} />
+    </button>
+  {/if}
   {#if fullscreen}
     <button class="control exit" onclick={() => history.back()} aria-label="Exit fullscreen">
       <Icon name="back" size={22} />
@@ -132,14 +193,26 @@
 
 <div class="stats">
 <Section title="Mirroring">
+  {#if quality}
+    <Row label="Quality">
+      <span class="segments" role="radiogroup" aria-label="Quality">
+        {#each QUALITIES as q (q.id)}
+          <button role="radio" aria-checked={quality === q.id} onclick={() => setQuality(q.id)}>{q.label}</button>
+        {/each}
+      </span>
+    </Row>
+  {/if}
   <Row label="Resolution" value={stats ? `${stats.width}×${stats.height}` : null} />
   <Row label="Frame rate" value={stats ? `${stats.fps.toFixed(0)} fps (headset ${stats.source_fps.toFixed(0)})` : null} />
   <Row label="Bitrate" value={stats ? `${(stats.kbit_per_sec / 1000).toFixed(1)} Mbit/s` : null} />
   <Row label="Viewers" value={stats?.viewers} />
   <Row label="Audio" value={audioOn ? audioStatus || "On" : "Off"} />
+  {#if gaze}<Row label="Gaze highlight" value={gazeText} />{/if}
   <Row label="Player" value={mode === "webcodecs" ? "WebCodecs (low latency)" : mode === "mse" ? "Media Source (buffered)" : null} />
 </Section>
 <p class="hint muted">Mirroring only runs while someone watches. A sleeping headset shows black frames.</p>
+{#if quality}<p class="hint muted">Quality applies to every viewer. Medium and Low send a smaller picture with less data, which helps when the picture stutters on weak Wi-Fi.</p>{/if}
+{#if gaze?.enabled}<p class="hint muted">The gaze highlight shows every viewer where the wearer is looking.</p>{/if}
 </div>
 </div>
 
@@ -184,6 +257,10 @@
     left: 8px;
     bottom: 8px;
   }
+  .gaze {
+    left: 60px;
+    bottom: 8px;
+  }
   .exit {
     left: 12px;
     top: 12px;
@@ -193,7 +270,44 @@
     inset: 0;
     display: grid;
     place-items: center;
+    padding: 0 16px;
+    text-align: center;
     color: var(--muted);
+  }
+  /* Over the last frame, which is still standing: dimmed, so it doesn't pass for live. */
+  .overlay.stalled {
+    background: rgb(0 0 0 / 0.7);
+    color: var(--text);
+  }
+  .badge {
+    position: absolute;
+    top: 8px;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 4px 10px;
+    border-radius: 2px;
+    background: rgb(0 0 0 / 0.5);
+    color: #fff;
+    font-size: 13px;
+  }
+  .segments {
+    display: inline-flex;
+    gap: 1px;
+    background: var(--divider);
+    border: 1px solid var(--track);
+    border-radius: 2px;
+  }
+  .segments button {
+    min-height: 32px;
+    padding: 0 12px;
+    border: 0;
+    background: var(--surface);
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .segments button[aria-checked="true"] {
+    background: var(--accent);
+    color: #fff;
   }
   .hint {
     padding: 12px var(--gutter);

@@ -6,10 +6,12 @@ mod config;
 mod devices;
 mod encoder;
 mod fmp4;
+mod gaze;
 mod hub;
 mod notify;
 mod pair;
 mod power;
+mod scale;
 mod server;
 mod service;
 mod steamos;
@@ -64,7 +66,7 @@ async fn main() -> anyhow::Result<()> {
 
     let config = config::Config::from_env()?;
     let hub = hub::Hub::new(config::hostname());
-    let stream = stream::LiveStream::new(hub.clone(), config.stream.clone());
+    let stream = stream::LiveStream::new(hub.clone(), config.stream.clone(), gaze::Gaze::load(hub.clone()));
 
     let (notifier, toasts) = notify::Notifier::new();
     tokio::spawn(cdp::run(hub.clone(), config.cdp_url.clone(), toasts));

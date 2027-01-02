@@ -27,6 +27,8 @@ glyph), width/height removed, `fill="currentColor"` added.
 | performance.svg | `bolt` (fill) | 400 | https://cdn.jsdelivr.net/npm/@material-symbols/svg-400@0.47.6/sharp/bolt-fill.svg |
 | settings.svg | `settings` (fill) | 400 | https://cdn.jsdelivr.net/npm/@material-symbols/svg-400@0.47.6/sharp/settings-fill.svg |
 | storage.svg | `hard_drive` (fill) | 400 | https://cdn.jsdelivr.net/npm/@material-symbols/svg-400@0.47.6/sharp/hard_drive-fill.svg |
+| eye.svg | `visibility` (fill) | 400 | https://cdn.jsdelivr.net/npm/@material-symbols/svg-400@0.47.6/sharp/visibility-fill.svg |
+| eye-off.svg | `visibility_off` (fill) | 400 | https://cdn.jsdelivr.net/npm/@material-symbols/svg-400@0.47.6/sharp/visibility_off-fill.svg |
 
 The battery glyph in `../components/Battery.svelte` is an original drawing (simple rounded
 rectangle + terminal + bolt), not taken from any icon set.

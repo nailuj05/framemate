@@ -32,6 +32,11 @@ jobs:
       - name: Install flatpak
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends flatpak
 
+      # The gaze helper is C against glibc; zig is its cross compiler (scripts/gaze-helper.sh).
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: 0.17.1
+
       # Cross-builds the static musl binary and assembles + exports the bundle (no aarch64 code runs).
       - name: Build bundle
         run: scripts/flatpak.sh

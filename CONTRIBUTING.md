@@ -37,9 +37,10 @@ That second point is key, it allows future app store releases without needing to
 | Path | |
 |---|---|
 | `crates/agent` | The agent that runs on the Frame. Static `aarch64-unknown-linux-musl` binary, shipped as a Flatpak |
+| `gaze-helper` | `framemate-gaze`, the small C program the agent runs to read eye gaze from SteamVR (the one glibc binary; `openvr/` is Valve's header) |
 | `app` | The phone app: SvelteKit frontend |
 | `app/src-tauri` | The app's Rust shell |
-| `scripts` | `flatpak.sh` (build/install the agent), `deploy.sh` (dev loop on the Frame), `release.sh` (tag a release) |
+| `scripts` | `flatpak.sh` (build/install the agent), `gaze-helper.sh` (cross-build the gaze helper), `deploy.sh` (dev loop on the Frame), `release.sh` (tag a release) |
 
 Following should be preserved:
 

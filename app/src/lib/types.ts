@@ -1,7 +1,14 @@
 // Agent JSON (hub.rs, shim.js). Steam fields can be missing at any time, hence the optionals.
 
 export interface AgentState {
-  agent: { version: string; hostname: string; started_at_ms: number; updated_at_ms: number };
+  agent: {
+    version: string;
+    /** The newest SteamOS the agent was tested with; missing on older agents. */
+    tested_steamos?: string;
+    hostname: string;
+    started_at_ms: number;
+    updated_at_ms: number;
+  };
   steam: {
     connected: boolean;
     error: string | null;
@@ -12,6 +19,18 @@ export interface AgentState {
   power: { battery: KernelBattery | null; external_power: boolean | null } | null;
   steamos: { available: boolean; error: string | null; properties: Record<string, unknown> };
   stream: StreamStats | null;
+  /** Missing on agents older than the quality setting. */
+  stream_quality?: StreamQuality;
+  /** Missing on agents older than the gaze highlight. */
+  gaze?: GazeState;
+}
+
+/** The mirror's gaze highlight (agent: gaze.rs). */
+export interface GazeState {
+  enabled: boolean;
+  status: "off" | "idle" | "starting" | "tracking" | "no_eyes" | "unsupported" | "error";
+  /** Why, for `unsupported` and `error`. */
+  detail: string | null;
 }
 
 export interface SteamTopics {
@@ -108,10 +127,18 @@ export interface KernelBattery {
   cycle_count: number | null;
 }
 
+/**
+ * What the mirror sends to every viewer (agent: stream.rs). `high` is the headset's 1080p at the
+ * full bitrate, `medium` and `low` are 720p at half and at a quarter of it.
+ */
+export type StreamQuality = "high" | "medium" | "low";
+
 export interface StreamStats {
   viewers: number;
+  /** The encoded picture, so after the quality setting. */
   width: number;
   height: number;
+  /** Both rates are 0 while the headset delivers no picture. */
   source_fps: number;
   fps: number;
   kbit_per_sec: number;

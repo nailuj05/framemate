@@ -26,11 +26,14 @@ esac
 
 cd "$(dirname "$0")/.."
 cargo build --release --target "$TARGET" -p framemate-agent
+scripts/gaze-helper.sh
 
 # The installed (Flatpak) service would hold port 7380; start it again with
 # `systemctl --user start framemate-agent` when done.
 ssh "mkdir -p \$(dirname $REMOTE_BIN); systemctl --user stop framemate-agent $UNIT 2>/dev/null; systemctl --user reset-failed $UNIT 2>/dev/null; true"
 /usr/bin/scp -q "${SSH_OPTS[@]}" "target/$TARGET/release/framemate-agent" "$HOST:$REMOTE_BIN"
+# The agent looks for the gaze helper next to itself.
+/usr/bin/scp -q "${SSH_OPTS[@]}" target/gaze-helper/framemate-gaze "$HOST:$(dirname "$REMOTE_BIN")/"
 # Share the Flatpak's config + state dirs: same API token, same remembered devices.
 ssh "systemd-run --user --unit=$UNIT --collect -p Restart=on-failure -p RestartSec=2 \
   --setenv=XDG_CONFIG_HOME=\$HOME/.var/app/dev.framemate.Agent/config \

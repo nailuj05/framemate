@@ -15,38 +15,84 @@ export interface PlayerOptions {
   /** "" once playing, otherwise a message to show. */
   onStatus: (status: string) => void;
   onMode?: (mode: PlayerMode) => void;
+  /**
+   * True once the connection is up but has been silent for `STALL_MS`, false when data is back
+   * (or the connection is gone, which `onStatus` covers). The agent sends nothing while the
+   * headset gives it no picture, so this is how "connected, but nothing to show" looks from here.
+   */
+  onStalled?: (stalled: boolean) => void;
 }
 
 type Handler = (data: ArrayBuffer) => void;
 
 const KEYFRAME_REQUEST_MS = 1000;
+const RETRY_MS = 2000;
+/** After a stream that was playing ends: the agent restarts it for a new quality setting. */
+const QUICK_RETRY_MS = 300;
+/**
+ * Silence that counts as a stall. A sleeping headset still sends about a frame a second, and
+ * the agent's stats (every 2 s) have caught up by then, so the page can tell why.
+ */
+const STALL_MS = 4000;
 
-export function startPlayer({ url, video, canvas, onStatus, onMode }: PlayerOptions) {
+export function startPlayer({ url, video, canvas, onStatus, onMode, onStalled }: PlayerOptions) {
   let ws: WebSocket | null = null;
   let retry: ReturnType<typeof setTimeout> | undefined;
   let closed = false;
   let teardown = () => {};
+  // When the stream last delivered anything (or, before its first message, when it opened);
+  // 0 while there is no connection.
+  let heardAt = 0;
+  let stalled = false;
+  const setStalled = (value: boolean) => {
+    if (stalled === value) return;
+    stalled = value;
+    onStalled?.(value);
+  };
+  const watchdog = setInterval(() => setStalled(heardAt > 0 && performance.now() - heardAt > STALL_MS), 1000);
 
   const connect = () => {
     const socket = new WebSocket(url);
     ws = socket;
     socket.binaryType = "arraybuffer";
+    let playing = false;
+    const heard = () => {
+      if (ws !== socket) return;
+      heardAt = performance.now();
+      setStalled(false);
+    };
+    // Starts the clock. After a quick retry it is already running, and a stream that was
+    // stalled before stays so until something arrives.
+    socket.onopen = () => {
+      if (ws === socket && !heardAt) heardAt = performance.now();
+    };
     // The header comes first and picks the decoder; picking is async, so frames that arrive meanwhile wait.
     socket.onmessage = async event => {
+      heard();
       if (typeof event.data !== "string") return;
       teardown();
       const { codec } = JSON.parse(event.data);
       const pending: ArrayBuffer[] = [];
       let handler: Handler | null = null;
-      socket.onmessage = m => (handler ? handler(m.data) : pending.push(m.data));
+      socket.onmessage = m => {
+        heard();
+        playing = true;
+        if (handler) handler(m.data);
+        else pending.push(m.data);
+      };
       handler = await choose(codec, socket);
       if (handler) pending.splice(0).forEach(handler);
     };
     socket.onclose = () => {
       teardown();
       if (closed || ws !== socket) return;
-      onStatus("Reconnecting…");
-      retry = setTimeout(connect, 2000);
+      // A stream that was playing is picked up again at once, with the last frame left standing.
+      if (!playing) {
+        heardAt = 0;
+        setStalled(false);
+        onStatus("Reconnecting…");
+      }
+      retry = setTimeout(connect, playing ? QUICK_RETRY_MS : RETRY_MS);
     };
   };
 
@@ -174,9 +220,14 @@ export function startPlayer({ url, video, canvas, onStatus, onMode }: PlayerOpti
 
   connect();
   return {
+    /** A text command for the agent (`gaze on`, `quality low`); dropped while the socket isn't open. */
+    send(command: string) {
+      if (ws?.readyState === WebSocket.OPEN) ws.send(command);
+    },
     close() {
       closed = true;
       clearTimeout(retry);
+      clearInterval(watchdog);
       teardown();
       ws?.close();
     },

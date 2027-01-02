@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Packages the prebuilt static agent as a Flatpak bundle. No flatpak-builder needed:
+# Packages the prebuilt static agent (and its gaze helper) as a Flatpak bundle. No flatpak-builder needed:
 # nothing is compiled or run for aarch64 here, the build directory is only assembled
 # (binary + metadata) and exported, so this works on an x86 desktop.
 #
@@ -24,12 +24,15 @@ REPO="$OUT/repo"
 BUNDLE="$OUT/framemate-agent.flatpak"
 
 cargo build --release --target "$TARGET" -p framemate-agent
+scripts/gaze-helper.sh
 
 rm -rf "$BUILD"
 mkdir -p "$BUILD/files/bin" "$BUILD/export"
-install -m 755 "target/$TARGET/release/framemate-agent" "$BUILD/files/bin/"
+install -m 755 "target/$TARGET/release/framemate-agent" target/gaze-helper/framemate-gaze "$BUILD/files/bin/"
 # Permissions: localhost:8080 (Steam DevTools) + LAN API; steamos-manager; /dev/video*
-# for the headset stream; the systemd user unit written by `install-service`.
+# for the headset stream; the systemd user unit written by `install-service`. The gaze
+# highlight's helper talks to SteamVR like any VR application: SteamVR's client library and
+# path registry (read-only), and the shared memory its IPC uses.
 cat > "$BUILD/metadata" <<EOF
 [Application]
 name=$APP_ID
@@ -39,8 +42,8 @@ command=framemate-agent
 [Context]
 shared=network;
 sockets=pulseaudio;
-devices=all;
-filesystems=xdg-config/systemd/user:create;
+devices=all;shm;
+filesystems=xdg-config/systemd/user:create;xdg-config/openvr:ro;/opt/steamvr:ro;
 
 [Session Bus Policy]
 com.steampowered.SteamOSManager1=talk
