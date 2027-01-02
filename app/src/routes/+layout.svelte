@@ -4,11 +4,13 @@
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import { agent } from "$lib/agent.svelte";
+  import { device, initDevice } from "$lib/device.svelte";
   import Battery from "$lib/components/Battery.svelte";
   import Icon from "$lib/components/Icon.svelte";
   import UpdateNotice from "$lib/components/UpdateNotice.svelte";
   import { notifications } from "$lib/notifications.svelte";
   import { updates } from "$lib/updates.svelte";
+
 
   let { children }: { children: Snippet } = $props();
 
@@ -42,7 +44,14 @@
     }
   }
 
+
+
   onMount(() => {
+
+    // Bridge is injected by MainActivity before the page runs, but onMount is
+    // the safe point to read it either way.
+    initDevice()
+
     notifications.refresh();
     // Pairing lives on the Rust side now, so the connection details arrive asynchronously.
     agent.start().then(() => {
@@ -63,7 +72,39 @@
       window.removeEventListener("online", onVisible);
     };
   });
+
+  function entryBridge(e: KeyboardEvent) {
+    if (!device.isTv) return;
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+
+    const active = document.activeElement;
+    if (!(active instanceof HTMLElement)) return;
+
+    const leavingBar = active.closest(".topbar") && e.key === "ArrowDown";
+    const leavingTabs = active.closest(".tabs") && e.key === "ArrowUp";
+    if (!leavingBar && !leavingTabs) return;
+
+    const main = document.querySelector<HTMLElement>("main");
+    if (!main) return;
+
+    const selector =
+      "button:not([disabled]), input:not([disabled]), a[href], [tabindex]:not([tabindex='-1'])";
+    const visible = (el: Element) => {
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0;
+    };
+
+    const items = [...main.querySelectorAll<HTMLElement>(selector)];
+    const target = (e.key === "ArrowDown" ? items : items.reverse()).find(visible);
+    if (target) {
+      e.preventDefault();
+      target.focus();
+    }
+  }
+
 </script>
+
+<svelte:body class:tv={device.isTv} onkeydown={entryBridge} />
 
 <div class="app">
   <header class="topbar">
@@ -80,7 +121,7 @@
       <span class="stale-note">{agent.status === "connecting" ? "Updating…" : lastUpdate}</span>
     {/if}
     <span class="status {agent.status}" title={agent.status}></span>
-    {#if notifications.supported}
+    {#if !device.isTv && notifications.supported}
       <button
         class="bell"
         class:on={notifications.enabled}

@@ -1,55 +1,69 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <uses-permission android:name="android.permission.INTERNET" />
-    <!-- Android 17 (target SDK 37) blocks local network access by default, the
-         app only talks to the Frame on the LAN, so this is required to connect.
-         On Android 16 (SDK 36) this permission is an opt-in flag and has no
-         effect, on older releases it is unknown and ignored. -->
-    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+          xmlns:tools="http://schemas.android.com/tools">
+  
+  <uses-permission android:name="android.permission.INTERNET" />
+  <!-- Android 17 (target SDK 37) blocks local network access by default, the
+       app only talks to the Frame on the LAN, so this is required to connect.
+       On Android 16 (SDK 36) this permission is an opt-in flag and has no
+       effect, on older releases it is unknown and ignored. -->
+  <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
 
-    <application
-        android:icon="@mipmap/ic_launcher"
-        android:label="@string/app_name"
-        android:theme="@style/Theme.framemate_app"
-        android:usesCleartextTraffic="${usesCleartextTraffic}">
-        <activity
-            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode"
-            android:launchMode="singleTask"
-            android:label="@string/main_activity_title"
-            android:name=".MainActivity"
-            android:screenOrientation="portrait"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity>
+  <!-- TV has no touchscreen; without this the Play Store rejects/lists wrongly -->
+  <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+  <!-- required="false" keeps one APK for phones and TV; set true if TV-only -->
+  <uses-feature android:name="android.software.leanback" android:required="false" />
 
-        <!-- Phone notifications as toasts in the headset (FrameNotificationListener.kt). The
-             user grants it under "Notification access"; the permission keeps other apps from
-             binding to it. -->
-        <service
-            android:name=".FrameNotificationListener"
-            android:label="@string/app_name"
-            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.service.notification.NotificationListenerService" />
-            </intent-filter>
-            <!-- Only notifications that alert or are conversations; ongoing/silent ones never reach us. -->
-            <meta-data
-                android:name="android.service.notification.default_filter_types"
-                android:value="conversations|alerting" />
-        </service>
+  <!-- tools:node="replace" is required here: the barcode-scanner plugin's manifest
+        declares camera.any, and uses-feature required values OR-merge to true -->
+  <uses-feature android:name="android.hardware.camera.any"
+                android:required="false"
+                tools:node="replace" />
 
-        <provider
-          android:name="androidx.core.content.FileProvider"
-          android:authorities="${applicationId}.fileprovider"
-          android:exported="false"
-          android:grantUriPermissions="true">
-          <meta-data
-            android:name="android.support.FILE_PROVIDER_PATHS"
-            android:resource="@xml/file_paths" />
-        </provider>
-    </application>
+  <application
+    android:icon="@mipmap/ic_launcher"
+    android:banner="@drawable/tv_banner"
+    android:label="@string/app_name"
+    android:theme="@style/Theme.framemate_app"
+    android:usesCleartextTraffic="${usesCleartextTraffic}">
+    <activity
+      android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode"
+      android:launchMode="singleTask"
+      android:label="@string/main_activity_title"
+      android:name=".MainActivity"
+      android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+        <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+      </intent-filter>
+    </activity>
+
+    <!-- Phone notifications as toasts in the headset (FrameNotificationListener.kt). The
+         user grants it under "Notification access"; the permission keeps other apps from
+         binding to it. -->
+    <service
+      android:name=".FrameNotificationListener"
+      android:label="@string/app_name"
+      android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
+      android:exported="true">
+      <intent-filter>
+        <action android:name="android.service.notification.NotificationListenerService" />
+      </intent-filter>
+      <!-- Only notifications that alert or are conversations; ongoing/silent ones never reach us. -->
+      <meta-data
+        android:name="android.service.notification.default_filter_types"
+        android:value="conversations|alerting" />
+    </service>
+
+    <provider
+      android:name="androidx.core.content.FileProvider"
+      android:authorities="${applicationId}.fileprovider"
+      android:exported="false"
+      android:grantUriPermissions="true">
+      <meta-data
+        android:name="android.support.FILE_PROVIDER_PATHS"
+        android:resource="@xml/file_paths" />
+    </provider>
+  </application>
 </manifest>

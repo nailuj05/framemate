@@ -6,10 +6,13 @@
   import { isMobile } from "$lib/platform";
   import { describeResult, notifications } from "$lib/notifications.svelte";
   import { APP_VERSION, updates } from "$lib/updates.svelte";
+  import { device, initDevice } from "$lib/device.svelte";
+  import { onMount } from "svelte";
 
   let code = $state("");
   let failure = $state<string | null>(null);
   let cameraBlocked = $state(false);
+
   // The QR scanner plugin only exists on phones; desktop pairs by pasting the code.
   const canScan = isMobile;
 
@@ -67,6 +70,7 @@
       if (message !== "cancelled") failure = message;
     }
   }
+
 </script>
 
 <div class="page narrow">
@@ -114,7 +118,7 @@
   </form>
 </Section>
 
-{#if notifications.supported && notifications.settings}
+{#if !device.isTv && notifications.supported && notifications.settings}
   <!-- Open while access is missing: the bell sends people here for the "restricted settings" step. -->
   <Section title="Notifications" collapsible open={!notifications.access}>
     {#snippet aside()}<span class="aside">{notifications.enabled ? "On" : "Off"}</span>{/snippet}
@@ -191,7 +195,7 @@
       <p class="hint">
         {#if updates.appOutdated}
           {#if isMobile}
-            Download the new <code>framemate.apk</code> from the release page.
+            Download the new <code>framemate-armv7.apk</code> or <code>framemate-arm64.apk</code> from the release page.
           {:else}
             Download the new <code>framemate-app.flatpak</code> from the release page and install it with
             <code>flatpak install --user framemate-app.flatpak</code>.

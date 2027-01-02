@@ -8,7 +8,7 @@
 <h1 align="center">FrameMate</h1>
 
 <p align="center">
-  A companion app for the <b>Steam Frame</b>. Mirror the headset to your phone, get your phone's notifications in VR, and see battery, controllers, downloads and what's playing at a glance. <a href="https://youtu.be/Tva1_8JajW4">Demo Video</a>
+  A companion app for the <b>Steam Frame</b>. Mirror the headset to your device, get your phone's notifications in VR, and see battery, controllers, downloads and what's playing at a glance. <a href="https://youtu.be/Tva1_8JajW4">Demo Video</a>
 </p>
 
 <p align="center">
@@ -52,10 +52,11 @@ It's opt-in (the bell in the top bar) and you can choose which apps get through.
   updates.
 - **System**: performance profile, CPU/GPU settings, network, SteamOS and Steam versions, battery
   temperature and health.
+- **AndroidTV Support**
 
 ## Installation
 
-You need a Steam Frame and an Android phone (Experimental IPhone Support in progress) or a Linux desktop on the same network.
+You need a Steam Frame and an Android device (Experimental IPhone Support in progress) or a Linux desktop on the same network.
 
 ### 1. Agent on the Steam Frame
 
@@ -99,9 +100,9 @@ To remove it:
 curl -LsSf https://raw.githubusercontent.com/nailuj05/framemate/main/scripts/install.sh | sh -s -- uninstall
 ```
 
-### 2. App on your phone
+### 2. App on your Android
 
-1. Download `framemate.apk` from the [latest release](../../releases/latest) on your phone and
+1. Download `framemate-arm64.apk` or `framemate-armv7.apk` from the [latest release](../../releases/latest) on your device and
    open it. Android will ask you to allow installing apps from your browser or file manager.
 2. In the app's **Settings**, tap **Scan pairing code** and scan the QR code from step 1. That's
    all it needs to find your Frame, log in and check its certificate.

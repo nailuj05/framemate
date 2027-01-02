@@ -21,8 +21,19 @@ private const val LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK"
 private const val ANDROID_17 = 37
 
 class MainActivity : TauriActivity() {
+
+  private val isTv: Boolean by lazy {
+    packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) ||
+      packageManager.hasSystemFeature(PackageManager.FEATURE_TELEVISION)
+  }
+  
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
+
+    requestedOrientation =
+      if (isTv) ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+      else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+    
     super.onCreate(savedInstanceState)
     // The WebView's reconnect loop picks the connection up once it's granted.
     if (!localNetworkAllowed()) requestPermissions(arrayOf(LOCAL_NETWORK), 1)
@@ -41,11 +52,17 @@ class MainActivity : TauriActivity() {
     /** Landscape without system bars for the headset view; WebViews can't lock orientation. */
     @JavascriptInterface
     fun setFullscreen(enabled: Boolean) = runOnUiThread {
-      requestedOrientation =
-        if (enabled) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-        else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+
+      val tv = isTelevision()
+
+      requestedOrientation = when {
+        isTv -> ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        enabled -> ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        else -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+      }
+      
       val bars = WindowCompat.getInsetsController(window, window.decorView)
-      if (enabled) {
+      if (enabled || tv) {
         bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         bars.hide(WindowInsetsCompat.Type.systemBars())
       } else {
@@ -102,5 +119,12 @@ class MainActivity : TauriActivity() {
     fun openAppSettings() = runOnUiThread {
       startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
     }
+
+    /** Check if the device is a TV */
+    @JavascriptInterface
+    fun isTelevision() =
+      packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) ||
+        packageManager.hasSystemFeature(PackageManager.FEATURE_TELEVISION)
+
   }
 }

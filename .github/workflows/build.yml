@@ -96,7 +96,7 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-linux-android
+          targets: aarch64-linux-android,armv7-linux-androideabi
 
       - uses: Swatinem/rust-cache@v2
         with:
@@ -136,14 +136,60 @@ jobs:
           export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/release.jks"
           base64 -d <<< "$ANDROID_KEYSTORE_BASE64" > "$ANDROID_KEYSTORE_PATH"
           deno task tauri android build --apk --target aarch64
+          cp src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release.apk ../framemate-arm64.apk
+          deno task tauri android build --apk --target armv7
+          cp src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release.apk ../framemate-armv7.apk
           rm "$ANDROID_KEYSTORE_PATH"
-          cp src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release.apk \
-            ../framemate.apk
+
+      - name: Check APKs for TV compatibility
+        run: |
+          AAPT2="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/aapt2"
+          status=0
+
+          for apk in ../framemate-arm64.apk ../framemate-armv7.apk; do
+            echo "=== $(basename "$apk") ==="
+            badging="$("$AAPT2" dump badging "$apk")"
+
+            # which ABIs are inside
+            echo "$badging" | grep -E '^native-code:' || echo "native-code: (none)"
+
+            "$AAPT2" dump xmltree --file AndroidManifest.xml "$apk" | grep -A4 'E: uses-feature'
+
+            # optional features are fine; required ones would block TV installs
+            if echo "$badging" | grep -qE '^uses-feature:'; then
+              echo "::error::$(basename "$apk") still requires a hardware feature"
+              echo "$badging" | grep -E '^uses-feature:'
+              status=1
+            fi
+
+            # show the optional ones for the log, e.g. camera.any, touchscreen, leanback
+            echo "$badging" | grep -E '^uses-feature-not-required:' || true
+          done
+
+          # each file must contain the ABI its name promises
+          if ! "$AAPT2" dump badging ../framemate-arm64.apk | grep -q "^native-code:.*'arm64-v8a'"; then
+            echo "::error::framemate-arm64.apk has no arm64-v8a native code"
+            status=1
+          fi
+          if ! "$AAPT2" dump badging ../framemate-armv7.apk | grep -q "^native-code:.*'armeabi-v7a'"; then
+            echo "::error::framemate-armv7.apk has no armeabi-v7a native code"
+            status=1
+          fi
+
+          exit $status
 
       # Unzipped single file; the artifact is named after it.
       - uses: actions/upload-artifact@v7
         with:
-          path: framemate.apk
+          name: framemate-apk-arm64
+          path: framemate-arm64.apk
+          archive: false
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: framemate-apk-armv7
+          path: framemate-armv7.apk
           archive: false
           if-no-files-found: error
 
