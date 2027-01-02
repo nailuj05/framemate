@@ -25,10 +25,9 @@
   <img src="docs/screenshots/mirroring.png" alt="Mirroring in fullscreen landscape on a phone, with the eye tracking circle on the block the player is looking at" width="760">
 </p>
 
-You can watch what's going on in the headset from your phone or desktop, to show friends what
-you're doing or to help someone who's new to VR. It's the exact headset view, passthrough
-included, and you can turn on the sound as well. The Frame encodes the video in hardware, so
-it barely costs any performance.
+Watch what's going on in the headset from your phone or desktop.
+
+Video is encoded in hardware, so it barely any performance hit.
 
 Multiple quality modes for slower connections are supported.
 
@@ -40,8 +39,8 @@ An eye-tracking overlay can be enabled to see where the user is looking in the m
   <img src="docs/screenshots/notif-vr.jpg" alt="A phone notification shown as a Steam toast in the SteamVR dashboard" width="760">
 </p>
 
-Your phone's notifications show up in the headset as normal Steam notifications, so you don't
-miss calls and messages while you're in VR. It's opt-in (the bell in the top bar) and you can choose which apps get through.
+FrameMate can show your phone's notifications in the headset.
+It's opt-in (the bell in the top bar) and you can choose which apps get through.
 **Android only**
 
 ## Everything else
@@ -56,7 +55,7 @@ miss calls and messages while you're in VR. It's opt-in (the bell in the top bar
 
 ## Installation
 
-You need a Steam Frame and an Android phone or a Linux desktop on the same network.
+You need a Steam Frame and an Android phone (Experimental IPhone Support in progress) or a Linux desktop on the same network.
 
 ### 1. Agent on the Steam Frame
 
@@ -127,15 +126,7 @@ If something doesn't work, have a look at [TROUBLESHOOTING](TROUBLESHOOTING.md).
 - **Unofficial.** FrameMate relies on undocumented Steam internals, so a Steam or SteamOS update
   can break parts of it until I update the agent. It's tested up to SteamOS 0.5.12, and the
   app's System tab and `check` warn you when you're on something newer.
-- **Local network only.** The app connects on port 7381 over TLS, so nobody else on your network
-  can read the token or watch your mirror. Port 7380 is the same API as plain HTTP, but only on
-  `127.0.0.1`, so only the Frame itself can reach it (set `FRAMEMATE_LISTEN=[::]:7380` to open
-  it to your LAN, the token then travels unencrypted). Don't expose either port to the
-  internet. The agent also refuses connections from public addresses, which matters for IPv6.
-- **Developer Mode** isn't needed. If you have it on anyway: SteamOS then exposes Steam's
-  debugging interface to your whole network (port 8081). FrameMate doesn't use that port.
-- **Battery percentage.** FrameMate shows what Steam shows. The battery gauge's raw value is
-  lower (Steam scales it), so other tools may show a different number.
+- **Local network only.** The app connects on port 7381 over TLS.
 
 ## Building from source
 
